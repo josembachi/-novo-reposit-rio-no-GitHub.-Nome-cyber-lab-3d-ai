@@ -244,7 +244,8 @@ button.exec{
     <button id="useHelpCommand" style="display:none;margin-top:12px;background:#0d3444;color:#4deaff;border:1px solid #26758b;border-radius:7px;padding:8px 11px;font-weight:700">COPIAR COMANDO PARA O TERMINAL</button>
   </section>
 </div>
-\n<div id="serviceOverlay" role="dialog" aria-modal="true" aria-label="Interface do serviço">
+
+<div id="serviceOverlay" role="dialog" aria-modal="true" aria-label="Interface do serviço">
   <div class="service-window">
     <div class="service-head"><strong id="serviceTitle">SERVIÇO</strong><button class="term-toggle" id="serviceClose">FECHAR ×</button></div>
     <div class="service-body" id="serviceBody"></div>
@@ -903,7 +904,8 @@ document.querySelector('#useHelpCommand').addEventListener('click',()=>{
   helpOverlay.style.display='none';
   input.focus();
 });
-\nasync function runCommand(raw){
+
+async function runCommand(raw){
   const command = raw.trim();
   if(!command || aiBusy) return;
   lastTerminalCommand = command;
