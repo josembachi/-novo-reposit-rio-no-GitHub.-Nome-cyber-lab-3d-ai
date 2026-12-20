@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from world_engine import WorldStore, default_world, validate_world, DEFAULT_WORLD_ID
 from terminal_engine import apply_operations
+from virtual_shell import execute_virtual_command
 
 ROOT = Path(__file__).resolve().parent
 
@@ -294,13 +295,34 @@ def call_world_builder(preferences):
 
 
 def call_virtual_terminal(command, world_id):
-    if not API_KEY:
-        raise RuntimeError("AI_API_KEY não está configurada.")
     record = WORLD_STORE.get(world_id)
     if record is None:
         raise RuntimeError("Mundo virtual não encontrado.")
     world = record["world"]
     state = record["state"]
+    # O interpretador determinístico tem prioridade: a IA não pode inventar
+    # regras de sintaxe, ignorar maiúsculas/minúsculas ou falsificar resultados.
+    before = json.dumps({"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")}, ensure_ascii=False, sort_keys=True)
+    result = execute_virtual_command(command, world, state)
+    if result.get("handled"):
+        after = json.dumps({"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")}, ensure_ascii=False, sort_keys=True)
+        if before != after:
+            state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
+        history = state.setdefault("history", [])
+        history.append({"command": command[:500], "exit_code": int(result.get("exit_code", 1)), "timestamp": int(time.time())})
+        state["history"] = history[-100:]
+        updated = WORLD_STORE.save(world, state)
+        return {
+            "ok": True,
+            "world_id": world_id,
+            "terminal_output": str(result.get("terminal_output", ""))[:12000],
+            "exit_code": max(0, min(int(result.get("exit_code", 1)), 255)),
+            "current_directory": updated["state"].get("current_directory", "/"),
+            "current_user": updated["state"].get("current_user", "operator"),
+            "revision": updated["state"].get("filesystem_revision", 0)
+        }
+    if not API_KEY:
+        raise RuntimeError("AI_API_KEY não está configurada.")
     # Não enviar conteúdos protegidos ao modelo quando o jogador não tem acesso.
     world_for_ai = json.loads(json.dumps(world))
     active_user = str(state.get("current_user", "operator"))
