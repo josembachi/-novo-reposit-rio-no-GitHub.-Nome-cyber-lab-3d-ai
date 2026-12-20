@@ -19,7 +19,7 @@ def virtual_path(path: str, cwd: str) -> str:
     # Caminhos relativos como .. fazem parte do comportamento normal de uma shell.
     # normpath resolve-os dentro do filesystem virtual, sem acesso ao host.
     combined = path if path.startswith("/") else posixpath.join(cwd, path)
-    result = posixpath.normpath(combined)
+    result = posixpath.normpath("/" + combined.lstrip("/"))
     if not result.startswith("/") or len(result) > 240:
         raise ValueError("Caminho virtual fora dos limites.")
     return result
@@ -162,7 +162,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     path = str(item.get("path", ""))
                     if not path.startswith("/") or "\x00" in path or ".." in path.split("/") or len(path) > 240:
                         raise ValueError("Caminho inicial inválido.")
-                    path = posixpath.normpath(path)
+                    path = posixpath.normpath("/" + path.lstrip("/"))
                     if path == "/":
                         continue
                     if path in incoming_paths:
