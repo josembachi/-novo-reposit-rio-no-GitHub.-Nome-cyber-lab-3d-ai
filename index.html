@@ -1008,7 +1008,7 @@ forwardButton.addEventListener('click',event=>{
   event.preventDefault();
   if(autoTravelTarget){autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');return;}
   const aim=getAimTravelDirection();
-  autoTravelTarget=aimPoint.clone();
+  autoTravelTarget=aim.target.clone();
   autoTravelLastPosition=camera.position.clone();
   autoTravelStall=0;
   forwardButton.classList.add('active');
@@ -1196,14 +1196,24 @@ const aimNdc = new THREE.Vector2(0,0);
 const aimPoint = new THREE.Vector3();
 function getAimTravelDirection(){
   aimRaycaster.setFromCamera(aimNdc,camera);
-  const hits=aimRaycaster.intersectObjects(scene.children,true);
-  const hit=hits.find(item=>item.object.visible&&item.distance>.25);
-  if(hit)aimPoint.copy(hit.point);
-  else aimPoint.copy(camera.position).add(new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(30));
+  // Só as portas são alvos de navegação. Chão, tectos, paredes e decoração
+  // não podem encurtar o percurso ao serem atingidos primeiro pelo raio.
+  const visibleDoors=doorData.filter(d=>d.mesh&&d.mesh.visible).map(d=>d.mesh);
+  const hits=aimRaycaster.intersectObjects(visibleDoors,false);
+  const hit=hits.find(item=>item.distance>.25);
+  const targetDoor=hit?doorData.find(d=>d.mesh===hit.object):null;
+  if(targetDoor){
+    // Ponto de aproximação no corredor, imediatamente antes do vão da porta.
+    aimPoint.set(targetDoor.side*5.0,camera.position.y,targetDoor.z);
+  }else{
+    // Sem porta seleccionada, avança pela direcção horizontal para onde a câmara olha.
+    const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
+    aimPoint.copy(camera.position).add(forward.multiplyScalar(35));
+  }
   const direction=new THREE.Vector3(aimPoint.x-camera.position.x,0,aimPoint.z-camera.position.z);
   const distance=direction.length();
-  if(distance<.001)return {direction:new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),distance:0};
-  return {direction:direction.normalize(),distance};
+  if(distance<.001)return {direction:new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),distance:0,target:aimPoint.clone()};
+  return {direction:direction.normalize(),distance,target:aimPoint.clone(),door:targetDoor};
 }
 const clock = new THREE.Clock();
 function animate(){
@@ -1225,7 +1235,7 @@ function animate(){
   if(isTouchDevice && autoTravelTarget){
     const destination=new THREE.Vector3(autoTravelTarget.x,camera.position.y,autoTravelTarget.z);
     const remaining=camera.position.distanceTo(destination);
-    if(remaining<=1.45){
+    if(remaining<=0.45){
       autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');
     }else{
       move.subVectors(destination,camera.position).setY(0).normalize();
