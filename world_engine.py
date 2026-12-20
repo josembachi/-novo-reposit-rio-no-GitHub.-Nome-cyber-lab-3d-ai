@@ -158,8 +158,15 @@ def validate_world(spec: Any) -> dict[str, Any]:
             "content": str(entry.get("content") or "")[:MAX_TEXT]
         })
     paths = {f["path"] for f in files}
+    # A raiz é um invariante estrutural de qualquer filesystem Linux.
+    # Se o modelo a omitir, o motor garante apenas este directório mínimo;
+    # toda a restante hierarquia continua a ser criada e escolhida pela IA.
     if "/" not in paths:
-        raise ValueError("O AI World Builder tem de criar o directório raiz '/' do seu sistema operativo.")
+        files.insert(0, {
+            "path": "/", "type": "directory", "owner": "root",
+            "group": "root", "mode": "0755", "content": ""
+        })
+        paths.add("/")
 
     users = []
     for user in (spec.get("users") or [])[:128]:
