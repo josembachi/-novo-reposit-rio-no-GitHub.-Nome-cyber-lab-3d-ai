@@ -38,6 +38,55 @@ class WorldBuilderRetryTests(unittest.TestCase):
         ])
         return world
 
+    def test_virtual_terminal_persists_operations_and_increments_revision_once(self):
+        import tempfile
+        from pathlib import Path
+        from world_engine import WorldStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = WorldStore(Path(tmp) / "terminal.db")
+            world = default_world()
+            world["world_id"] = "LAB-TERMINAL-TEST"
+            state = {
+                "current_directory": "/",
+                "current_user": "root",
+                "discovered": [],
+                "history": [],
+                "terminal_memory": [],
+                "filesystem_revision": 0
+            }
+            store.save(world, state)
+            first_answer = {
+                "terminal_output": "",
+                "exit_code": 0,
+                "operations": [{"type": "create_directory", "path": "/var"}],
+                "memory_note": "A pasta /var foi criada."
+            }
+            second_answer = {
+                "terminal_output": "/",
+                "exit_code": 0,
+                "operations": [],
+                "memory_note": ""
+            }
+            with patch.object(server, "API_KEY", "test-key"), \
+                 patch.object(server, "BASE_URL", "https://provider.invalid/v1"), \
+                 patch.object(server, "MODEL", "test-model"), \
+                 patch.object(server, "WORLD_STORE", store), \
+                 patch("server.urllib.request.urlopen", side_effect=[
+                     FakeResponse({"choices": [{"message": {"content": json.dumps(first_answer)}}]}),
+                     FakeResponse({"choices": [{"message": {"content": json.dumps(second_answer)}}]})
+                 ]):
+                first = server.call_virtual_terminal("mkdir /var", "LAB-TERMINAL-TEST")
+                second = server.call_virtual_terminal("pwd", "LAB-TERMINAL-TEST")
+
+            saved = store.get("LAB-TERMINAL-TEST")
+            paths = {entry["path"] for entry in saved["world"]["filesystem"]}
+            self.assertIn("/var", paths)
+            self.assertEqual(first["revision"], 1)
+            self.assertEqual(second["revision"], 1)
+            self.assertEqual(len(saved["state"]["history"]), 2)
+            self.assertEqual(saved["state"]["terminal_memory"][0]["note"], "A pasta /var foi criada.")
+
     def test_world_builder_repairs_missing_operator_home(self):
         first = default_world()
         second = self.valid_world()
