@@ -269,6 +269,8 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     raise ValueError(f"Serviço na porta {port} não existe neste mundo.")
                 if unlocked and "open" not in service_states:
                     raise ValueError(f"A porta {port} não pode ser aberta: serviço não está open.")
+                if unlocked and port not in state.get("discovered", []):
+                    raise ValueError(f"A porta {port} ainda não foi descoberta. Faz primeiro um scan no terminal.")
                 room = next((r for r in world.get("rooms", []) if int(r.get("port", -1)) == port), None)
                 if room is None:
                     raise ValueError(f"Não existe sala associada à porta {port}.")
