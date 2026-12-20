@@ -87,6 +87,40 @@ class WorldBuilderRetryTests(unittest.TestCase):
             self.assertEqual(len(saved["state"]["history"]), 2)
             self.assertEqual(saved["state"]["terminal_memory"][0]["note"], "A pasta /var foi criada.")
 
+    def test_terminal_context_is_valid_json_and_respects_size_budget(self):
+        context = {
+            "world": {
+                "filesystem": [
+                    {"path": f"/data/file-{i}.txt", "type": "file", "content": "x" * 10000}
+                    for i in range(100)
+                ],
+                "users": [],
+                "processes": [],
+                "network": {},
+                "rooms": []
+            },
+            "state": {
+                "history": [
+                    {"command": "echo test", "output": "y" * 4000, "exit_code": 0}
+                    for _ in range(200)
+                ],
+                "terminal_memory": [
+                    {"command": "ls", "note": "z" * 3000}
+                    for _ in range(200)
+                ]
+            }
+        }
+        encoded = server.serialize_terminal_context("ls -la", context)
+        parsed = json.loads(encoded)
+        self.assertLessEqual(len(encoded), 42000)
+        self.assertEqual(parsed["command"], "ls -la")
+        self.assertTrue(
+            parsed["context"]["world"]["filesystem_content_truncated"]
+            or parsed["context"]["world"]["filesystem_context_truncated"]
+            or parsed["context"]["state"]["history_truncated"]
+            or parsed["context"]["state"]["terminal_memory_truncated"]
+        )
+
     def test_ai_actions_accept_ports_from_generated_world(self):
         context = {
             "world": {
