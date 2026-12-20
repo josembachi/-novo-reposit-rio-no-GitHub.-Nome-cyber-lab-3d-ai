@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from world_engine import WorldStore, default_world, validate_world, DEFAULT_WORLD_ID
+from world_engine import WorldStore, default_world, validate_world, ensure_linux_filesystem, DEFAULT_WORLD_ID
 from terminal_engine import apply_operations
 from virtual_shell import execute_virtual_command, INSTALLED_COMMANDS
 
@@ -232,6 +232,7 @@ def call_mission_help(world_id, last_command="", last_error=""):
         "state": record["state"],
         "last_command": str(last_command)[:500],
         "last_error": str(last_error)[:1200],
+        "available_commands": sorted(INSTALLED_COMMANDS),
         "instruction": "Ajuda o jogador a descobrir o próximo passo sem executar nada."
     }
     payload = {
@@ -328,6 +329,8 @@ def call_virtual_terminal(command, world_id):
             raise RuntimeError("Mundo virtual não encontrado.")
         world = record["world"]
         state = record["state"]
+        if ensure_linux_filesystem(world):
+            state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
         before = json.dumps(
             {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory"),
              "user": state.get("current_user"), "network": world.get("network", {}),
