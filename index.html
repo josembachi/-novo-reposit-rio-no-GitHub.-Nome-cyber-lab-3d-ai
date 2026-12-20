@@ -63,33 +63,34 @@ canvas{display:block}
   display:none;pointer-events:none;white-space:nowrap
 }
 .terminal{
-  position:fixed;z-index:6;left:12px;right:12px;bottom:12px;height:184px;
+  position:fixed;z-index:10;left:12px;right:12px;bottom:12px;height:220px;
   border-radius:12px;display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
-  transition:height .22s ease
+  transition:height .22s ease;min-height:0
 }
-.terminal.collapsed{height:34px}
+.terminal.collapsed{height:38px}
 .term-head{
-  height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
-  padding:0 12px;background:#0a1b2b;border-bottom:1px solid #214253;
-  font-size:10px;letter-spacing:1.4px;color:var(--cyan);font-weight:700
+  min-height:38px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:6px;padding:5px 10px;background:#0a1b2b;border-bottom:1px solid #214253;
+  font-size:10px;letter-spacing:.7px;color:var(--cyan);font-weight:700
 }
-.term-head-actions{display:flex;gap:8px;align-items:center}
+.term-head-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .term-toggle{
   background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:6px;
-  padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer
+  padding:5px 8px;font-size:10px;font-weight:700;cursor:pointer
 }
 #output{
-  padding:8px 12px;overflow:auto;flex:1;
-  font:12px/1.48 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c5e5ee;white-space:pre-wrap
+  padding:9px 12px;overflow:auto;overflow-wrap:anywhere;flex:1;min-height:0;
+  font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c5e5ee;white-space:pre-wrap;
+  overscroll-behavior:contain
 }
-.line{margin:0 0 2.5px}
+.line{margin:0 0 3px}
 .good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.cyan{color:var(--cyan)}.dim{color:var(--muted)}
-.inputrow{display:flex;align-items:center;border-top:1px solid #1b3a4b;padding:6px 10px;gap:8px;background:rgba(4,12,20,.65)}
-.prompt{color:var(--green);font:12px monospace;white-space:nowrap}
-#command{background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:13px monospace;min-width:0}
+.inputrow{display:flex;align-items:center;border-top:1px solid #1b3a4b;padding:8px 10px;gap:8px;background:rgba(4,12,20,.92);min-height:54px}
+.prompt{color:var(--green);font:11px monospace;white-space:nowrap;flex-shrink:0}
+#command{background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:16px monospace;min-width:0;width:0}
 button.exec{
   background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:7px;
-  padding:6px 11px;font-weight:700;cursor:pointer;font-size:11px
+  padding:9px 12px;font-weight:700;cursor:pointer;font-size:11px;min-height:40px;flex-shrink:0
 }
 #doorPanel{
   position:fixed;z-index:7;display:none;left:12px;top:186px;width:min(300px,62vw);
@@ -153,47 +154,63 @@ button.exec{
 }
 @media(max-width:640px){
   .radar-wrap{display:none}
-  .brand{font-size:12px;padding:7px 10px}
-  .status{font-size:10px;padding:6px 8px}
-  .mission{top:62px;width:min(240px,64vw);font-size:11px}
-  #doorPanel{top:auto;bottom:264px;left:12px;right:12px;width:auto}
-  .hint{bottom:264px;font-size:11px}
-  .terminal{height:186px}
-  .dpad{bottom:206px}
-  .mobile-inspect{bottom:206px}
+  .top{top:8px;left:8px;right:8px;align-items:flex-start}
+  .brand{font-size:11px;padding:7px 9px;max-width:46vw;letter-spacing:1px;line-height:1.25}
+  .brand small{font-size:7px;letter-spacing:.8px}
+  .top-right{max-width:51vw;gap:5px}
+  .top-actions{gap:5px;justify-content:flex-end}
+  .icon-btn,.status,.ai-status{font-size:8px;padding:5px 6px;letter-spacing:0}
+  .mission{top:82px;left:8px;width:calc(100vw - 16px);max-width:none;padding:8px 10px;font-size:10px;line-height:1.3}
+  .mission-title{gap:8px;margin-bottom:3px}
+  .mission b,.mission .xp{font-size:9px}
+  #objective{display:none}
+  .progress-bar{margin-top:5px}
+  #doorPanel{top:auto;bottom:285px;left:10px;right:10px;width:auto}
+  .hint{bottom:270px;font-size:10px}
+  .terminal{left:8px;right:8px;bottom:7px;height:250px;border-radius:14px}
+  .terminal.collapsed{height:40px}
+  .term-head{min-height:48px;padding:5px 7px;letter-spacing:.3px;font-size:9px}
+  .term-head>span{max-width:100%;font-size:8px}
+  .term-head-actions{gap:4px}
+  .term-toggle{padding:5px 6px;font-size:9px}
+  #flagsHud{font-size:9px}
+  #output{font-size:12px;line-height:1.45;padding:8px 10px}
+  .inputrow{min-height:58px;padding:7px 8px;gap:6px}
+  .prompt{font-size:9px;letter-spacing:-.4px}
+  #command{font-size:16px}
+  button.exec{min-height:40px;padding:8px 9px;font-size:10px}
 }
 
-/* Controlos adaptativos */
-#mobileControls{z-index:9}
-#mobileControls .dpad button{user-select:none;-webkit-user-select:none}
-#mobileControls .mobile-inspect{min-height:46px}
+/* Controlos adaptativos: joystick de movimento + arrastar para orientar a câmara */
+#mobileControls{position:fixed;z-index:9;inset:0;display:none;pointer-events:none}
+.move-stick{position:fixed;left:18px;bottom:276px;width:126px;height:142px;pointer-events:auto;touch-action:none;user-select:none}
+.move-stick-ring{position:absolute;left:0;bottom:16px;width:112px;height:112px;border:2px solid rgba(77,234,255,.65);border-radius:50%;background:rgba(5,25,39,.72);box-shadow:0 0 22px rgba(0,190,230,.18);display:grid;place-items:center}
+.move-stick-knob{width:48px;height:48px;border-radius:50%;border:2px solid #65efff;background:radial-gradient(circle at 35% 30%,#174c62,#082536 72%);box-shadow:0 3px 12px rgba(0,0,0,.5);transform:translate(0,0);will-change:transform}
+.stick-label{position:absolute;bottom:0;left:0;width:112px;text-align:center;color:#8ca8ba;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.mobile-forward{position:fixed;left:160px;bottom:310px;width:66px;height:66px;border-radius:50%;border:1px solid #43dff4;background:rgba(8,45,63,.9);color:var(--cyan);font-size:25px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:auto;touch-action:none}
+.mobile-forward small{font-size:7px;letter-spacing:.5px}
+.mobile-inspect{position:fixed;right:14px;bottom:310px;height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--cyan);background:rgba(8,34,50,.92);color:var(--cyan);font-weight:800;font-size:10px;letter-spacing:.5px;pointer-events:auto;touch-action:manipulation}
+#mobileControls button{user-select:none;-webkit-user-select:none}
 @media (hover:hover) and (pointer:fine) and (min-width:761px){
   #mobileControls{display:none!important}
   .hint{bottom:210px}
-  .terminal{height:196px}
+  .terminal{height:220px}
 }
 @media (hover:none) and (pointer:coarse), (max-width:760px){
   html,body{overscroll-behavior:none}
   #mobileControls{display:block}
-  .dpad{left:14px;bottom:218px;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:4px}
-  .dpad button{width:52px;height:52px;font-size:19px;border-radius:14px;background:rgba(8,34,50,.92)}
-  .mobile-inspect{right:14px;bottom:218px;height:48px;padding:0 12px}
-  .terminal{left:8px;right:8px;bottom:8px;height:190px}
-  .terminal.collapsed{height:36px}
-  #command{font-size:16px}
-  button.exec{min-height:36px}
-  .mission{max-width:58vw}
-  .top{gap:5px}
-  .top-actions{flex-wrap:wrap;justify-content:flex-end}
+  .move-stick{left:14px;bottom:270px;width:116px;height:132px}
+  .move-stick-ring{width:104px;height:104px}
+  .move-stick-knob{width:44px;height:44px}
+  .stick-label{width:104px}
+  .mobile-forward{left:140px;bottom:300px;width:58px;height:58px}
+  .mobile-inspect{right:12px;bottom:305px}
 }
-@media (max-width:390px){
-  .brand{font-size:10px;letter-spacing:1px}
-  .brand small{font-size:7px}
-  .status,.ai-status{font-size:8px;padding:5px 6px}
-  .mission{width:58vw;top:68px;font-size:10px}
-  .dpad{bottom:214px;grid-template-columns:46px 46px 46px;grid-template-rows:46px 46px}
-  .dpad button{width:46px;height:46px}
-  .mobile-inspect{bottom:214px;font-size:9px}
+@media(max-width:390px){
+  .move-stick{left:10px;bottom:268px;transform:scale(.92);transform-origin:bottom left}
+  .mobile-forward{left:124px;bottom:296px;width:54px;height:54px}
+  .mobile-inspect{right:9px;bottom:300px;padding:0 9px;font-size:9px}
+  .terminal{height:244px}
 }
 
 </style>
@@ -257,11 +274,12 @@ button.exec{
   </div>
 </div>
 
-<div id="mobileControls">
-  <div class="dpad">
-    <span></span><button data-dir="forward">↑</button><span></span>
-    <button data-dir="left">←</button><button data-dir="back">↓</button><button data-dir="right">→</button>
+<div id="mobileControls" aria-label="Controlos de movimento">
+  <div class="move-stick" id="moveStick" aria-label="Joystick virtual">
+    <div class="move-stick-ring"><div class="move-stick-knob" id="moveStickKnob"></div></div>
+    <span class="stick-label">MOVER</span>
   </div>
+  <button class="mobile-forward" id="mobileForwardBtn" aria-label="Avançar">↑<small>AVANÇAR</small></button>
   <button class="mobile-inspect" id="mobileInspectBtn">INSPECCIONAR</button>
 </div>
 
@@ -976,22 +994,51 @@ function configureInputMode(){
   isTouchDevice = !!(touchCapable && compactViewport);
   document.querySelector('#mobileControls').style.display = isTouchDevice ? 'block' : 'none';
   document.querySelector('#hint').textContent = isTouchDevice
-    ? 'Arrasta no cenário para olhar · usa as setas para mover'
+    ? 'Arrasta no cenário para olhar · joystick para mover · ↑ para avançar'
     : 'WASD / setas: mover · rato: olhar · E: inspeccionar';
 }
 configureInputMode();
 window.addEventListener('resize', configureInputMode);
 coarsePointerQuery.addEventListener?.('change', configureInputMode);
 
-document.querySelectorAll('.dpad button').forEach(btn => {
-  const dir=btn.dataset.dir;
-  const press=e=>{e.preventDefault();mobileMove[dir]=true;btn.setPointerCapture?.(e.pointerId);};
-  const release=e=>{if(e)e.preventDefault();mobileMove[dir]=false;};
-  btn.addEventListener('pointerdown',press);
-  btn.addEventListener('pointerup',release);
-  btn.addEventListener('pointercancel',release);
-  btn.addEventListener('lostpointercapture',release);
+const moveStick=document.querySelector('#moveStick');
+const moveStickKnob=document.querySelector('#moveStickKnob');
+let stickPointerId=null;
+function updateVirtualStick(event){
+  const rect=moveStick.getBoundingClientRect();
+  const centerX=rect.left+rect.width/2;
+  const centerY=rect.top+rect.height/2-8;
+  const maxRadius=Math.min(rect.width,rect.height-16)*.34;
+  let dx=event.clientX-centerX,dy=event.clientY-centerY;
+  const distance=Math.hypot(dx,dy);
+  if(distance>maxRadius){dx=dx/distance*maxRadius;dy=dy/distance*maxRadius;}
+  moveStickKnob.style.transform=`translate(${dx}px,${dy}px)`;
+  const nx=dx/maxRadius,ny=dy/maxRadius;
+  const deadZone=.18;
+  mobileMove.forward=ny < -deadZone ? Math.min(1,(-ny-deadZone)/(1-deadZone)) : 0;
+  mobileMove.back=ny > deadZone ? Math.min(1,(ny-deadZone)/(1-deadZone)) : 0;
+  mobileMove.left=nx < -deadZone ? Math.min(1,(-nx-deadZone)/(1-deadZone)) : 0;
+  mobileMove.right=nx > deadZone ? Math.min(1,(nx-deadZone)/(1-deadZone)) : 0;
+}
+function resetVirtualStick(){
+  stickPointerId=null;
+  moveStickKnob.style.transform='translate(0,0)';
+  mobileMove.forward=mobileMove.back=mobileMove.left=mobileMove.right=0;
+}
+moveStick.addEventListener('pointerdown',event=>{
+  event.preventDefault();stickPointerId=event.pointerId;
+  moveStick.setPointerCapture?.(event.pointerId);updateVirtualStick(event);
 });
+moveStick.addEventListener('pointermove',event=>{
+  if(event.pointerId!==stickPointerId)return;
+  event.preventDefault();updateVirtualStick(event);
+});
+['pointerup','pointercancel','lostpointercapture'].forEach(type=>moveStick.addEventListener(type,resetVirtualStick));
+const forwardButton=document.querySelector('#mobileForwardBtn');
+const pressForward=event=>{event.preventDefault();mobileMove.forward=1;forwardButton.setPointerCapture?.(event.pointerId);};
+const releaseForward=event=>{if(event)event.preventDefault();mobileMove.forward=0;};
+forwardButton.addEventListener('pointerdown',pressForward);
+['pointerup','pointercancel','lostpointercapture'].forEach(type=>forwardButton.addEventListener(type,releaseForward));
 document.querySelector('#mobileInspectBtn').addEventListener('click',()=>{if(nearTarget)showPanel(nearTarget);});
 
 let lastTouch=null;
@@ -1183,13 +1230,18 @@ function animate(){
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
   const move = new THREE.Vector3();
-  if(keys.w || keys.arrowup || mobileMove.forward) move.add(fwd);
-  if(keys.s || keys.arrowdown || mobileMove.back) move.sub(fwd);
-  if(keys.d || keys.arrowright || mobileMove.right) move.add(right);
-  if(keys.a || keys.arrowleft || mobileMove.left) move.sub(right);
+  const forwardInput=Math.max(keys.w||keys.arrowup?1:0,Number(mobileMove.forward)||0);
+  const backwardInput=Math.max(keys.s||keys.arrowdown?1:0,Number(mobileMove.back)||0);
+  const rightInput=Math.max(keys.d||keys.arrowright?1:0,Number(mobileMove.right)||0);
+  const leftInput=Math.max(keys.a||keys.arrowleft?1:0,Number(mobileMove.left)||0);
+  if(forwardInput) move.addScaledVector(fwd,forwardInput);
+  if(backwardInput) move.addScaledVector(fwd,-backwardInput);
+  if(rightInput) move.addScaledVector(right,rightInput);
+  if(leftInput) move.addScaledVector(right,-leftInput);
 
   if(move.lengthSq() > 0){
-    move.normalize().multiplyScalar(5.8 * dt);
+    const intensity=Math.min(1,move.length());
+    move.normalize().multiplyScalar(5.8 * intensity * dt);
     const next = clampPlayer(camera.position.x + move.x, camera.position.z + move.z);
     camera.position.x = next.x;
     camera.position.z = next.z;
