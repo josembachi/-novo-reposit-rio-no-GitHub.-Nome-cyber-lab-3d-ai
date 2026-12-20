@@ -235,15 +235,25 @@ button.exec{
   <div class="dialog">
     <h1>CYBER LAB 3D</h1>
     <div class="sub">EDIÇÃO 2.0 · SALAS INTERATIVAS & MISSÕES</div>
-    <p>Explora um corredor de servidores em primeira pessoa, analisa serviços, abre portas animadas em 3D e entra nas salas interiores para encontrar pistas e flags.</p>
+    <p>A própria IA vai construir um mundo fictício exclusivo para esta missão. O mundo gerado alimenta o cenário 3D, os serviços, as salas e o sistema de ficheiros. A IA é o terminal: escreve comandos e ela responde apenas com o estado real do mundo virtual.</p>
     <ul>
       <li><b>W, A, S, D / Setas</b>: mover · <b>Rato / Toque</b>: olhar em redor</li>
       <li><b>E</b>: inspeccionar porta ou terminal dentro da sala</li>
       <li><b>Terminal</b>: <code>nmap</code>, <code>open</code>, <code>ls</code>, <code>cat</code>, <code>unlock 3306 &lt;codigo&gt;</code></li>
       <li><b>Setas ↑ / ↓</b> no terminal: histórico de comandos</li>
     </ul>
-    <p class="controls">Todos os endereços IP, códigos e vulnerabilidades são fictícios para aprendizagem offline.</p>
-    <button id="start">ENTRAR NO LABORATÓRIO</button>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">DIFICULDADE</label>
+    <select id="worldDifficulty" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
+      <option value="easy">Fácil</option><option value="intermediate" selected>Intermédia</option><option value="hard">Difícil</option><option value="expert">Especialista</option>
+    </select>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">TIPO DE AMBIENTE</label>
+    <select id="worldEnvironment" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
+      <option value="rede empresarial">Rede empresarial</option><option value="centro de dados">Centro de dados</option><option value="laboratório industrial">Laboratório industrial</option><option value="ambiente web">Infra-estrutura web</option><option value="ambiente livre">Surpresa da IA</option>
+    </select>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">MISSÃO / DESCRIÇÃO (OPCIONAL)</label>
+    <textarea id="worldMission" rows="2" placeholder="Ex.: investigar uma rede, encontrar uma configuração exposta e recuperar uma prova..." style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px;resize:vertical"></textarea>
+    <p id="worldCreateStatus" class="controls">A IA irá gerar quatro serviços e quatro salas ligadas ao cenário 3D. A chave de API tem de estar configurada no servidor.</p>
+    <button id="start">CRIAR MUNDO COM IA</button>
   </div>
 </div>
 
@@ -270,6 +280,8 @@ let mysqlUnlocked = false;
 const missionState = { id:'MISSION-01', title:'Reconhecimento e investigação do servidor', objective:'Identificar os serviços, investigar o servidor HTTP, encontrar o código de acesso e obter a flag final da base de dados.', phase:'reconhecimento', rules:['Usar apenas o alvo fictício 10.10.10.5.','Não inventar portas, resultados de scan, códigos ou flags.','A base de dados 3306 só pode ser desbloqueada com DB-9942, encontrado na sala HTTP.','A IA pode orientar e alterar a apresentação do laboratório, mas não pode atribuir descobertas ao jogador.'], discovered:[], completed:[] };
 let aiBusy = false;
 let aiAvailable = false;
+let activeWorldId = null;
+let activeWorldRecord = null;
 let scanTimers = [];
 const cmdHistory = [];
 let histIndex = -1;
@@ -887,15 +899,97 @@ function runLocalCommand(raw){
   }
 }
 
+function syncGeneratedWorld(record) {
+  const world = record?.world;
+  if(!world) return;
+  const services = (world.network?.machines || []).flatMap(machine =>
+    (machine.services || []).map(service => ({...service, machine}))
+  ).sort((a,b) => Number(a.port)-Number(b.port));
+  const rooms = world.rooms || [];
+  const files = (world.filesystem || []).filter(entry => entry.type === 'file');
+  for(let i=0;i<doorData.length;i++){
+    const door = doorData[i];
+    const item = services[i];
+    if(!item){
+      door.mesh.visible = false; door.strip.visible = false; door.label.sprite.visible = false;
+      continue;
+    }
+    door.mesh.visible = true; door.strip.visible = true; door.label.sprite.visible = true;
+    const room = rooms.find(r => Number(r.port) === Number(item.port)) || rooms[i] || {};
+    const evidence = files[i] || files.find(file => file.path.includes(String(item.port))) || {};
+    door.port = Number(item.port);
+    door.service = String(item.service || 'service').toUpperCase();
+    door.state = ['open','closed','filtered'].includes(item.state) ? item.state : 'closed';
+    door.isOpen = !!room.unlocked;
+    door.roomId = room.id || '';
+    door.file = String(evidence.path || '/').split('/').pop() || 'sem-ficheiro';
+    door.clue = String(evidence.content || 'Não existe conteúdo de evidência associado a esta sala.');
+    door.desc = (item.machine.hostname || item.machine.id) + ' · ' + item.machine.ip + ' · ' + (item.version || item.machine.os || 'serviço virtual');
+    door.flag = '';
+    setDoorVisual(door, door.state);
+    door.label.sprite.position.set(door.side * 5.5, 3.35, door.z);
+  }
+  missionState.id = world.mission?.id || 'MISSION';
+  missionState.title = world.mission?.title || world.name;
+  missionState.objective = world.mission?.objective || world.description || '';
+  missionState.rules = ['Todos os alvos pertencem exclusivamente a este mundo virtual.','A IA não pode inventar resultados: consulta a especificação e o estado persistente.'];
+  updateGeneratedMissionHUD(record);
+}
+function updateGeneratedMissionHUD(record) {
+  const world = record?.world || {};
+  const state = record?.state || {};
+  const services = (world.network?.machines || []).flatMap(machine => machine.services || []);
+  const discovered = Array.isArray(state.discovered) ? state.discovered : [];
+  const unlocked = (world.rooms || []).filter(room => room.unlocked).length;
+  document.querySelector('#missionTitle').textContent = world.mission?.title || world.name || 'MISSÃO';
+  document.querySelector('#missionDesc').textContent = world.mission?.objective || world.description || 'Explora o mundo virtual.';
+  document.querySelector('#objective').textContent = 'Máquinas: ' + (world.network?.machines?.length || 0) + ' · Serviços: ' + services.length + ' · Salas abertas: ' + unlocked;
+  document.querySelector('#xpText').textContent = 'MUNDO ' + String(world.difficulty || '').toUpperCase();
+  document.querySelector('#flagsHud').textContent = 'DESCOBERTAS: ' + discovered.length + '/' + services.length;
+  const progress = services.length ? Math.min(100, Math.round((discovered.length / services.length) * 70 + (unlocked / Math.max(1,roomsCount(world))) * 30)) : 0;
+  document.querySelector('#progressFill').style.width = progress + '%';
+}
+function roomsCount(world){ return (world.rooms || []).length; }
+
+async function refreshGeneratedWorld() {
+  if(!activeWorldId) return;
+  const response = await fetch('/api/world?world_id=' + encodeURIComponent(activeWorldId));
+  const data = await response.json();
+  if(!response.ok) throw new Error(data.error || 'Não foi possível actualizar o mundo.');
+  activeWorldRecord = data;
+  syncGeneratedWorld(data);
+}
+
 async function runCommand(raw){
-  const command=raw.trim();
-  if(!command) return;
-  runLocalCommand(command);
-  const base=command.toLowerCase().split(/\s+/)[0];
-  if(['clear','help','whoami','back'].includes(base)) return;
-  // O scan tem animação temporal; a IA só recebe o estado depois de os resultados estarem aplicados.
-  if(base==='scan' || base==='nmap') setTimeout(()=>askCyberAI(command+' (scan concluído; avalia o estado actualizado da missão)'), 1450);
-  else await askCyberAI(command);
+  const command = raw.trim();
+  if(!command || aiBusy) return;
+  cmdHistory.push(command);
+  histIndex = cmdHistory.length;
+  if(command.toLowerCase() === 'clear'){ output.replaceChildren(); return; }
+  if(!activeWorldId){ log('ERRO: ainda não existe um mundo virtual criado pela IA.', 'bad'); return; }
+  const user = activeWorldRecord?.state?.current_user || 'operator';
+  const cwd = activeWorldRecord?.state?.current_directory || '/home/operator';
+  log(user + '@' + (activeWorldRecord?.world?.name || 'cyberlab') + ':' + cwd + '$ ' + command, 'cyan');
+  const status = document.querySelector('#aiStatus');
+  aiBusy = true;
+  status.textContent = 'IA TERMINAL: A PROCESSAR';
+  status.style.color = 'var(--amber)';
+  try {
+    const response = await fetch('/api/world/terminal', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({world_id:activeWorldId, command})
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.error || 'Erro no terminal virtual.');
+    if(data.terminal_output) log(data.terminal_output, Number(data.exit_code) === 0 ? 'good' : 'bad');
+    await refreshGeneratedWorld();
+    status.textContent = 'IA TERMINAL: ONLINE';
+    status.style.color = 'var(--green)';
+  } catch(error) {
+    log('terminal: ' + error.message, 'bad');
+    status.textContent = 'IA TERMINAL: ERRO';
+    status.style.color = 'var(--red)';
+  } finally { aiBusy = false; }
 }
 
 document.querySelector('#form').addEventListener('submit', e => {
@@ -946,11 +1040,44 @@ if(isTouchDevice){
   renderer.domElement.addEventListener('pointerup', () => { lastTouch = null; });
 }
 
-document.querySelector('#start').onclick = () => {
-  initAudio();
-  document.querySelector('#welcome').style.display = 'none';
-  if(!isTouchDevice) renderer.domElement.requestPointerLock?.();
-  sfx.beep();
+document.querySelector('#start').onclick = async () => {
+  const button = document.querySelector('#start');
+  const status = document.querySelector('#worldCreateStatus');
+  button.disabled = true;
+  button.textContent = 'A IA ESTÁ A CONSTRUIR O MUNDO…';
+  status.textContent = 'A gerar máquinas, serviços, salas, ficheiros, pistas e missão. Isto pode demorar alguns segundos.';
+  status.style.color = 'var(--amber)';
+  try {
+    const response = await fetch('/api/world/create', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({preferences:{
+        difficulty:document.querySelector('#worldDifficulty').value,
+        environment:document.querySelector('#worldEnvironment').value,
+        mission:document.querySelector('#worldMission').value.trim(),
+        language:'Português de Portugal',
+        renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
+      }})
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.error || 'Não foi possível criar o mundo.');
+    activeWorldId = data.world?.world_id;
+    if(!activeWorldId) throw new Error('A IA não devolveu um identificador de mundo.');
+    activeWorldRecord = data;
+    syncGeneratedWorld(data);
+    document.querySelector('#welcome').style.display = 'none';
+    if(!isTouchDevice) renderer.domElement.requestPointerLock?.();
+    log('CYBER LAB: mundo virtual criado pela IA.', 'good');
+    log('Mundo: ' + data.world.name + ' · ' + data.world.difficulty, 'cyan');
+    log(data.world.description || 'A missão foi carregada.', 'dim');
+    log('A IA é agora o terminal. Os comandos são interpretados contra este mundo persistente.', 'good');
+    sfx.ok();
+  } catch (error) {
+    status.textContent = 'Falha ao criar o mundo: ' + error.message;
+    status.style.color = 'var(--red)';
+    button.disabled = false;
+    button.textContent = 'TENTAR NOVAMENTE';
+  }
 };
 
 document.addEventListener('pointerlockchange', () => {
