@@ -419,11 +419,17 @@ def call_virtual_terminal(command, world_id):
             answer = json.loads(content)
         except json.JSONDecodeError:
             raise RuntimeError("A CYBER AI não devolveu JSON válido para o terminal.")
+        if not isinstance(answer, dict):
+            raise RuntimeError("A CYBER AI devolveu um formato de terminal inválido.")
         output = answer.get("terminal_output", "")
         if not isinstance(output, str):
             output = str(output)
-        exit_code = max(0, min(int(answer.get("exit_code", 1)), 255))
-        before = json.dumps({"world": world, "state": state}, ensure_ascii=False, sort_keys=True)
+        try:
+            exit_code = max(0, min(int(answer.get("exit_code", 1)), 255))
+        except (TypeError, ValueError):
+            exit_code = 1
+            output = output.rstrip() + ("\n" if output else "") + "cyberlab: código de saída inválido devolvido pela IA."
+        before_filesystem = json.dumps(world.get("filesystem", []), ensure_ascii=False, sort_keys=True)
         state, errors = apply_operations(world, state, answer.get("operations", []))
         if errors:
             output = (output.rstrip() + ("\n" if output else "") +
@@ -434,8 +440,8 @@ def call_virtual_terminal(command, world_id):
             notes = state.setdefault("terminal_memory", [])
             notes.append({"command": command[:500], "note": memory_note[:1500], "timestamp": int(time.time())})
             state["terminal_memory"] = notes[-200:]
-        after = json.dumps({"world": world, "state": state}, ensure_ascii=False, sort_keys=True)
-        if before != after:
+        after_filesystem = json.dumps(world.get("filesystem", []), ensure_ascii=False, sort_keys=True)
+        if before_filesystem != after_filesystem:
             state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
         history = state.setdefault("history", [])
         history.append({"command": command[:500], "output": output[:4000],
