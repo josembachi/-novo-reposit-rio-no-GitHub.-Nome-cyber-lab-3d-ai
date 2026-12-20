@@ -85,9 +85,9 @@ canvas{display:block}
 }
 .line{margin:0 0 3px}
 .good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.cyan{color:var(--cyan)}.dim{color:var(--muted)}
-.inputrow{display:flex;align-items:center;gap:7px;padding:7px 10px 9px;background:transparent;min-height:48px;flex-shrink:0}
+.inputrow{display:flex;align-items:flex-end;gap:7px;padding:7px 10px 9px;background:rgba(4,12,20,.45);min-height:48px;flex-shrink:0}
 .prompt{color:var(--green);font:11px monospace;white-space:nowrap;flex-shrink:0}
-#command{background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:16px monospace;min-width:0;width:0}
+#command{display:block;background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:15px/1.35 ui-monospace,monospace;min-width:0;width:0;min-height:28px;max-height:28vh;resize:none;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-word;padding:4px 0}
 button.exec{background:transparent;color:var(--cyan);border:1px solid #26758b;border-radius:7px;padding:7px 10px;font-weight:700;cursor:pointer;font-size:10px;min-height:36px;flex-shrink:0}
 #doorPanel{
   position:fixed;z-index:7;display:none;left:12px;top:186px;width:min(300px,62vw);
@@ -177,7 +177,7 @@ button.exec{background:transparent;color:var(--cyan);border:1px solid #26758b;bo
   #output{font-size:12px;line-height:1.45;padding:8px 10px}
   .inputrow{min-height:48px;padding:6px 8px;gap:5px}
   .prompt{font-size:9px;letter-spacing:-.4px}
-  #command{font-size:16px}
+  #command{font-size:16px;max-height:24vh}
   button.exec{min-height:36px;padding:7px 8px;font-size:9px}
 }
 
@@ -272,7 +272,7 @@ button.exec{background:transparent;color:var(--cyan);border:1px solid #26758b;bo
 
 <div class="terminal" id="terminalBox">
   <div class="term-head">
-    <span>TERMINAL DE LABORATÓRIO · operator@cyberlab</span>
+    <span>TERMINAL · KALI</span>
     <div class="term-head-actions">
       <span id="flagsHud" style="color:var(--green)">FLAGS: 0/4</span>
       <button class="term-toggle" id="helpBtn" title="Pedir ajuda à IA">HELP ?</button>
@@ -280,12 +280,11 @@ button.exec{background:transparent;color:var(--cyan);border:1px solid #26758b;bo
     </div>
   </div>
   <div id="output">
-    <div class="line good">CYBER LAB 3D + CYBER AI — à espera da criação de um mundo.</div>
-    <div class="line dim">Escolhe a missão. A IA vai construir o mundo virtual e assumir o terminal.</div>
+    <div class="line good">KALI TERMINAL — pronto.</div>
   </div>
   <form class="inputrow" id="form">
-    <span class="prompt">operator@cyberlab:~$</span>
-    <input id="command" autocomplete="off" spellcheck="false" placeholder="comando para o terminal IA (ex: help, nmap, ls, cat...)" aria-label="Comando">
+    <span class="prompt">kali:~$</span>
+    <textarea id="command" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escreve um comando..." aria-label="Comando"></textarea>
     <button class="exec" type="submit">EXECUTAR</button>
   </form>
 </div>
@@ -949,22 +948,29 @@ async function runCommand(raw){
   } finally { aiBusy = false; }
 }
 
+function resizeCommandInput(){
+  input.style.height='auto';
+  const maxHeight=Math.floor(window.innerHeight*.28);
+  input.style.height=Math.min(input.scrollHeight,maxHeight)+'px';
+}
+input.addEventListener('input',resizeCommandInput);
 document.querySelector('#form').addEventListener('submit', e => {
   e.preventDefault();
-  runCommand(input.value);
-  input.value = '';
+  const command=input.value;
+  if(!command.trim())return;
+  runCommand(command);
+  input.value='';
+  resizeCommandInput();
 });
 input.addEventListener('keydown', e => {
-  if(e.key === 'ArrowUp' && cmdHistory.length){
-    e.preventDefault();
-    histIndex = Math.max(0, histIndex - 1);
-    input.value = cmdHistory[histIndex] || '';
-  } else if(e.key === 'ArrowDown' && cmdHistory.length){
-    e.preventDefault();
-    histIndex = Math.min(cmdHistory.length, histIndex + 1);
-    input.value = cmdHistory[histIndex] || '';
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.querySelector('#form').requestSubmit();return;}
+  if(e.key==='ArrowUp'&&cmdHistory.length&&(input.selectionStart===0||!input.value)){
+    e.preventDefault();histIndex=Math.max(0,histIndex-1);input.value=cmdHistory[histIndex]||'';resizeCommandInput();
+  }else if(e.key==='ArrowDown'&&cmdHistory.length&&input.selectionEnd===input.value.length){
+    e.preventDefault();histIndex=Math.min(cmdHistory.length,histIndex+1);input.value=cmdHistory[histIndex]||'';resizeCommandInput();
   }
 });
+resizeCommandInput();
 
 // Minimizar / expandir terminal
 document.querySelector('#termToggle').onclick = () => {
@@ -1177,6 +1183,20 @@ function drawRadar(){
 }
 
 // ===== LOOP PRINCIPAL =====
+const aimRaycaster = new THREE.Raycaster();
+const aimNdc = new THREE.Vector2(0,0);
+const aimPoint = new THREE.Vector3();
+function getAimTravelDirection(){
+  aimRaycaster.setFromCamera(aimNdc,camera);
+  const hits=aimRaycaster.intersectObjects(scene.children,true);
+  const hit=hits.find(item=>item.object.visible&&item.distance>.25);
+  if(hit)aimPoint.copy(hit.point);
+  else aimPoint.copy(camera.position).add(new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(30));
+  const direction=new THREE.Vector3(aimPoint.x-camera.position.x,0,aimPoint.z-camera.position.z);
+  const distance=direction.length();
+  if(distance<.001)return {direction:new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),distance:0};
+  return {direction:direction.normalize(),distance};
+}
 const clock = new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
@@ -1194,10 +1214,15 @@ function animate(){
   const backwardInput=Math.max(keys.s||keys.arrowdown?1:0,Number(mobileMove.back)||0);
   const rightInput=Math.max(keys.d||keys.arrowright?1:0,Number(mobileMove.right)||0);
   const leftInput=Math.max(keys.a||keys.arrowleft?1:0,Number(mobileMove.left)||0);
-  if(forwardInput) move.addScaledVector(fwd,forwardInput);
-  if(backwardInput) move.addScaledVector(fwd,-backwardInput);
-  if(rightInput) move.addScaledVector(right,rightInput);
-  if(leftInput) move.addScaledVector(right,-leftInput);
+  if(isTouchDevice && forwardInput>0){
+    const aim=getAimTravelDirection();
+    if(aim.distance>1.45)move.copy(aim.direction);
+  }else{
+    if(forwardInput) move.addScaledVector(fwd,forwardInput);
+    if(backwardInput) move.addScaledVector(fwd,-backwardInput);
+    if(rightInput) move.addScaledVector(right,rightInput);
+    if(leftInput) move.sub(right.clone().multiplyScalar(leftInput));
+  }
 
   if(move.lengthSq() > 0){
     const intensity=Math.min(1,move.length());
