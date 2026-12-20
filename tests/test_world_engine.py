@@ -33,6 +33,10 @@ class WorldEngineTests(unittest.TestCase):
 
     def test_virtual_mkdir_and_cd(self):
         world = default_world()
+        world["filesystem"].extend([
+            {"path": "/home", "type": "directory", "owner": "root", "group": "root", "mode": "0755", "content": ""},
+            {"path": "/home/operator", "type": "directory", "owner": "operator", "group": "operator", "mode": "0750", "content": ""}
+        ])
         state = {"current_directory": "/home/operator", "current_user": "operator"}
         state, errors = apply_operations(world, state, [
             {"type": "create_directory", "path": "projectos"},
@@ -52,6 +56,10 @@ class WorldEngineTests(unittest.TestCase):
 
     def test_parent_directory_must_exist(self):
         world = default_world()
+        world["filesystem"].extend([
+            {"path": "/home", "type": "directory", "owner": "root", "group": "root", "mode": "0755", "content": ""},
+            {"path": "/home/operator", "type": "directory", "owner": "operator", "group": "operator", "mode": "0750", "content": ""}
+        ])
         state = {"current_directory": "/home/operator", "current_user": "operator"}
         _, errors = apply_operations(world, state, [
             {"type": "create_directory", "path": "missing/child"}
