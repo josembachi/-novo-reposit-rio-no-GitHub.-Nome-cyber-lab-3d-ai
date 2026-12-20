@@ -11,12 +11,14 @@ import shlex
 import socket
 from typing import Any
 
+from terminal_engine import apply_operations
+
 INSTALLED_COMMANDS = {
     "pwd", "whoami", "id", "hostname", "uname", "echo", "printf", "true",
     "false", "clear", "ls", "cat", "touch", "mkdir", "rm", "rmdir", "cd",
     "chmod", "head", "tail", "wc", "grep", "find", "stat", "file", "ps",
     "ip", "ifconfig", "ping", "nmap", "ss", "netstat", "history", "which",
-    "help", "env", "date", "df", "du", "sleep", "sudo", "man"
+    "help", "env", "date", "df", "du", "sleep", "sudo", "man", "open", "unlock"
 }
 MAX_COMMAND_LENGTH = 500
 MAX_PIPE_STAGES = 8
@@ -455,6 +457,12 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
                     continue
                 rows.append(f"{service.get('port')}/{service.get('protocol','tcp'):<6} {service.get('state','closed'):<8} {service.get('service','unknown')}")
             rows.append("Nmap done: 1 IP address (1 host up) scanned")
+            # O scan regista apenas as portas efectivamente incluídas no resultado.
+            for service in services:
+                if ports is None or int(service.get("port")) in ports:
+                    state, errors = apply_operations(world, state, [{"type": "record_discovery", "port": int(service.get("port"))}])
+                    if errors:
+                        return "\n".join(rows + errors) + "\n", 1
             return "\n".join(rows) + "\n", 0
         if name in {"ss", "netstat"}:
             rows = ["Netid State  Local Address:Port Peer Address:Port"]
@@ -463,6 +471,22 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
                     if service.get("state") == "open":
                         rows.append(f"{service.get('protocol','tcp')} LISTEN 0.0.0.0:{service.get('port')} 0.0.0.0:*")
             return "\n".join(rows) + "\n", 0
+        if name == "open":
+            if len(args) != 1 or not args[0].isdigit():
+                return "open: usage: open PORT", 2
+            port = int(args[0])
+            state, errors = apply_operations(world, state, [{"type": "set_room_state", "port": port, "unlocked": True}])
+            if errors:
+                return "open: " + errors[0], 1
+            return f"Porta {port} aberta. A sala virtual está agora acessível.\n", 0
+        if name == "unlock":
+            if len(args) != 2 or not args[0].isdigit():
+                return "unlock: usage: unlock PORT ACCESS_CODE", 2
+            port, code = int(args[0]), args[1]
+            state, errors = apply_operations(world, state, [{"type": "unlock_service", "port": port, "code": code}])
+            if errors:
+                return "unlock: " + errors[0], 1
+            return f"Serviço {port} desbloqueado. A porta virtual foi aberta.\n", 0
         if name == "history":
             return "".join(f"{i+1:5}  {x.get('command','')}\n" for i, x in enumerate(state.get("history", []))), 0
         if name == "which":
