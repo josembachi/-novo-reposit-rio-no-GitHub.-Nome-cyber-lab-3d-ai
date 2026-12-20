@@ -183,6 +183,7 @@ AUTONOMIA:
 
 MEMÓRIA E CONSISTÊNCIA:
 - O world e o state recebidos são a memória persistente e a fonte de verdade acumulada deste computador.
+- O contexto pode indicar filesystem_context_truncated, filesystem_content_truncated, history_truncated ou terminal_memory_truncated. Se algum estiver activo, não concluas que um elemento ausente não existe; não inventes conteúdo truncado.
 - Antes de responder, consulta filesystem, users, processes, network, installed_software e history.
 - Cada pasta, ficheiro, utilizador, processo, serviço, pacote, variável de ambiente, hostname ou descoberta que inventares deve ficar persistido.
 - Se responderes a 'ls' com 'Documents projects', cria essas entradas em operations. Num comando posterior, tens de mostrar o mesmo estado até o jogador o alterar.
@@ -368,6 +369,87 @@ def call_world_builder(preferences):
 
 
 
+def serialize_terminal_context(command, context, max_chars=42000):
+    """Serializa contexto limitado sem cortar JSON a meio de uma string."""
+    data = json.loads(json.dumps({
+        "command": str(command)[:500],
+        "context": context
+    }, ensure_ascii=False))
+    world = data["context"].setdefault("world", {})
+    state = data["context"].setdefault("state", {})
+    raw_filesystem = world.get("filesystem", [])
+    if not isinstance(raw_filesystem, list):
+        raw_filesystem = []
+    filesystem = [dict(entry) for entry in raw_filesystem if isinstance(entry, dict)]
+    original_contents = [str(entry.get("content", "")) for entry in filesystem]
+    filesystem_total = len(filesystem)
+
+    raw_history = state.get("history", [])
+    if not isinstance(raw_history, list):
+        raw_history = []
+    history = [
+        {
+            "command": str(item.get("command", ""))[:300],
+            "output": str(item.get("output", ""))[:800],
+            "exit_code": item.get("exit_code", 1),
+            "timestamp": item.get("timestamp")
+        }
+        for item in raw_history if isinstance(item, dict)
+    ]
+    raw_memory = state.get("terminal_memory", [])
+    if not isinstance(raw_memory, list):
+        raw_memory = []
+    memory = [
+        {
+            "command": str(item.get("command", ""))[:300],
+            "note": str(item.get("note", ""))[:700],
+            "timestamp": item.get("timestamp")
+        }
+        for item in raw_memory if isinstance(item, dict)
+    ]
+
+    content_limit = 1200
+    file_limit = min(MAX_FILES_CONTEXT, filesystem_total)
+    history_limit = 25
+    memory_limit = 25
+
+    while True:
+        selected_files = filesystem[:file_limit]
+        content_was_truncated = False
+        for index, entry in enumerate(selected_files):
+            original_content = original_contents[index]
+            entry["content"] = original_content[:content_limit]
+            if len(original_content) > content_limit:
+                content_was_truncated = True
+                entry["content_truncated"] = True
+            else:
+                entry.pop("content_truncated", None)
+
+        world["filesystem"] = selected_files
+        world["filesystem_total"] = filesystem_total
+        world["filesystem_context_truncated"] = filesystem_total > file_limit
+        world["filesystem_content_truncated"] = content_was_truncated
+        state["history"] = history[-history_limit:] if history_limit else []
+        state["history_truncated"] = len(history) > history_limit
+        state["terminal_memory"] = memory[-memory_limit:] if memory_limit else []
+        state["terminal_memory_truncated"] = len(memory) > memory_limit
+
+        encoded = json.dumps(data, ensure_ascii=False)
+        if len(encoded) <= max_chars:
+            return encoded
+
+        if content_limit:
+            content_limit = max(0, content_limit // 2)
+        elif file_limit:
+            file_limit = max(0, file_limit // 2)
+        elif history_limit:
+            history_limit = max(0, history_limit // 2)
+        elif memory_limit:
+            memory_limit = max(0, memory_limit // 2)
+        else:
+            raise RuntimeError("Não foi possível reduzir o contexto do terminal ao limite seguro.")
+
+
 def call_virtual_terminal(command, world_id):
     """A CYBER AI interpreta o terminal; o servidor valida e persiste a memória."""
     if not API_KEY:
@@ -395,7 +477,7 @@ def call_virtual_terminal(command, world_id):
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": VIRTUAL_TERMINAL_PROMPT},
-                {"role": "user", "content": json.dumps({"command": command[:500], "context": context}, ensure_ascii=False)[:42000]}
+                {"role": "user", "content": serialize_terminal_context(command, context)}
             ]
         }
         request = urllib.request.Request(
