@@ -160,7 +160,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     if not isinstance(item, dict):
                         raise ValueError("Entrada inicial inválida.")
                     path = str(item.get("path", ""))
-                    if not path.startswith("/") or "\\x00" in path or ".." in path.split("/") or len(path) > 240:
+                    if not path.startswith("/") or "\x00" in path or ".." in path.split("/") or len(path) > 240:
                         raise ValueError("Caminho inicial inválido.")
                     path = posixpath.normpath(path)
                     if path == "/":
