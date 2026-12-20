@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CYBER LAB 3D — Simulador de Pentest</title>
+<style>
+:root{
+  --bg:#040a11;
+  --panel:rgba(6,18,30,.86);
+  --cyan:#4deaff;
+  --green:#57ff9b;
+  --amber:#ffc857;
+  --red:#ff5577;
+  --muted:#8ca8ba;
+  --border:rgba(77,234,255,.28);
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:#e9fbff;font-family:Inter,Segoe UI,Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}
+canvas{display:block}
+.hud{position:fixed;z-index:4;pointer-events:none;text-shadow:0 1px 10px rgba(0,0,0,.9)}
+.top{top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.top-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:auto}
+.top-actions{display:flex;gap:8px;align-items:center}
+.brand,.status,.mission,.terminal,.hint,.radar-wrap,#doorPanel,.icon-btn{
+  background:var(--panel);
+  border:1px solid var(--border);
+  box-shadow:0 0 26px rgba(0,190,230,.12);
+  backdrop-filter:blur(10px);
+}
+.brand{padding:9px 14px;border-radius:10px;font-weight:800;letter-spacing:2px;color:var(--cyan);font-size:14px}
+.brand small{display:block;font-size:9px;color:var(--muted);letter-spacing:1.3px;margin-top:2px;font-weight:600}
+.status{padding:7px 11px;border-radius:9px;font-size:11px;color:var(--green);font-weight:700;letter-spacing:.4px}
+.icon-btn{
+  color:var(--cyan);border-radius:9px;padding:7px 10px;font-size:11px;font-weight:700;cursor:pointer;
+  transition:background .15s,transform .1s;pointer-events:auto
+}
+.icon-btn:hover{background:#0f3448}
+.icon-btn:active{transform:scale(.96)}
+.radar-wrap{padding:6px;border-radius:10px;pointer-events:none}
+#radar{display:block;width:112px;height:140px;border-radius:6px;background:rgba(2,10,18,.9)}
+.mission{
+  left:12px;top:74px;padding:11px 13px;border-radius:10px;
+  width:min(275px,52vw);font-size:11.5px;line-height:1.45
+}
+.mission-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.mission b{color:var(--cyan);letter-spacing:.8px;font-size:11px}
+.mission .xp{color:var(--green);font-weight:800;font-size:11px}
+.mission span{color:var(--muted)}
+.progress-bar{height:5px;border-radius:99px;background:rgba(77,234,255,.15);margin-top:7px;overflow:hidden}
+.progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .35s ease}
+.crosshair{
+  position:fixed;z-index:3;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);
+  border:1px solid rgba(101,239,255,.55);border-radius:50%;pointer-events:none
+}
+.crosshair:before,.crosshair:after{content:"";position:absolute;background:var(--cyan);opacity:.75}
+.crosshair:before{width:1px;height:24px;left:8px;top:-4px}
+.crosshair:after{height:1px;width:24px;top:8px;left:-4px}
+.hint{
+  position:fixed;z-index:5;bottom:206px;left:50%;transform:translateX(-50%);
+  padding:7px 13px;border-radius:8px;font-size:12px;color:var(--cyan);font-weight:600;
+  display:none;pointer-events:none;white-space:nowrap
+}
+.terminal{
+  position:fixed;z-index:6;left:12px;right:12px;bottom:12px;height:184px;
+  border-radius:12px;display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
+  transition:height .22s ease
+}
+.terminal.collapsed{height:34px}
+.term-head{
+  height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px;background:#0a1b2b;border-bottom:1px solid #214253;
+  font-size:10px;letter-spacing:1.4px;color:var(--cyan);font-weight:700
+}
+.term-head-actions{display:flex;gap:8px;align-items:center}
+.term-toggle{
+  background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:6px;
+  padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer
+}
+#output{
+  padding:8px 12px;overflow:auto;flex:1;
+  font:12px/1.48 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c5e5ee;white-space:pre-wrap
+}
+.line{margin:0 0 2.5px}
+.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.cyan{color:var(--cyan)}.dim{color:var(--muted)}
+.inputrow{display:flex;align-items:center;border-top:1px solid #1b3a4b;padding:6px 10px;gap:8px;background:rgba(4,12,20,.65)}
+.prompt{color:var(--green);font:12px monospace;white-space:nowrap}
+#command{background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:13px monospace;min-width:0}
+button.exec{
+  background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:7px;
+  padding:6px 11px;font-weight:700;cursor:pointer;font-size:11px
+}
+#doorPanel{
+  position:fixed;z-index:7;display:none;left:12px;top:186px;width:min(300px,62vw);
+  padding:13px 14px;border-radius:10px;pointer-events:auto
+}
+#doorPanel h3{margin:0 0 6px;color:var(--cyan);font-size:13px;letter-spacing:.6px}
+#doorPanel p{margin:0 0 10px;font-size:12px;color:#bdd3dc;line-height:1.48;white-space:pre-line}
+.panel-actions{display:flex;gap:8px;flex-wrap:wrap}
+.panel-actions button{
+  background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:7px;
+  padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer
+}
+.overlay{
+  position:fixed;z-index:20;inset:0;
+  background:radial-gradient(ellipse at center,rgba(14,42,58,.9),rgba(2,7,13,.97));
+  display:flex;align-items:center;justify-content:center;padding:18px
+}
+.dialog{
+  width:min(590px,100%);background:#071522;border:1px solid #2b8398;border-radius:16px;
+  padding:24px;box-shadow:0 0 80px rgba(0,217,255,.18)
+}
+.dialog h1{margin:0 0 6px;color:var(--cyan);letter-spacing:3px;font-size:clamp(24px,6vw,38px)}
+.dialog .sub{color:var(--green);font-size:11px;letter-spacing:2px;font-weight:700;margin-bottom:12px}
+.dialog p{color:#b4cbd5;line-height:1.55;font-size:13.5px}
+.dialog ul{color:#c5dae3;font-size:12.5px;line-height:1.75;padding-left:18px;margin:10px 0 14px}
+.dialog button{
+  background:linear-gradient(135deg,#0f4a60,#0c7d62);color:#eaffff;border:1px solid var(--cyan);
+  border-radius:10px;padding:12px 20px;font-weight:800;letter-spacing:1px;cursor:pointer;font-size:13px
+}
+.controls{font-size:11px!important;color:#7e9cae!important}
+#mobileControls{position:fixed;z-index:8;inset:0;pointer-events:none;display:none}
+.dpad{
+  position:fixed;left:12px;bottom:206px;display:grid;
+  grid-template-columns:44px 44px 44px;grid-template-rows:44px 44px;gap:5px;pointer-events:auto
+}
+.dpad button{
+  width:44px;height:44px;border-radius:10px;border:1px solid #26758b;
+  background:rgba(8,34,50,.82);color:var(--cyan);font-size:16px;font-weight:800;touch-action:none
+}
+.mobile-inspect{
+  position:fixed;right:12px;bottom:212px;height:44px;padding:0 14px;border-radius:10px;
+  border:1px solid var(--cyan);background:rgba(8,34,50,.85);color:var(--cyan);
+  font-weight:800;font-size:11px;letter-spacing:.8px;pointer-events:auto
+}
+.ai-status{color:var(--green);font-size:10px;font-weight:800;letter-spacing:.5px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}
+#serviceOverlay{position:fixed;z-index:18;inset:0;background:rgba(1,7,13,.82);display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(8px)}
+.service-window{width:min(720px,100%);max-height:85vh;overflow:auto;background:#071522;border:1px solid var(--cyan);border-radius:14px;box-shadow:0 0 55px rgba(77,234,255,.2)}
+.service-head{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:#0b2637;border-bottom:1px solid #245064}
+.service-head strong{color:var(--cyan);letter-spacing:1px;font-size:12px}
+.service-body{padding:18px}.service-body h2{color:var(--green);margin:0 0 8px;font-size:22px}.service-body p{color:#bfd5df;font-size:13px;line-height:1.55}.service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}.service-card{padding:12px;border:1px solid var(--border);border-radius:9px;background:rgba(10,36,52,.65)}.service-card b{display:block;color:var(--cyan);font-size:12px;margin-bottom:5px}.service-card span{color:#b6cbd5;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.toast{
+  position:fixed;z-index:15;top:16px;left:50%;transform:translateX(-50%);
+  padding:9px 16px;border-radius:99px;background:rgba(8,36,44,.94);
+  border:1px solid var(--green);color:var(--green);font-size:12px;font-weight:700;
+  box-shadow:0 0 24px rgba(87,255,155,.28);display:none;pointer-events:none;white-space:nowrap
+}
+@media(max-width:640px){
+  .radar-wrap{display:none}
+  .brand{font-size:12px;padding:7px 10px}
+  .status{font-size:10px;padding:6px 8px}
+  .mission{top:62px;width:min(240px,64vw);font-size:11px}
+  #doorPanel{top:auto;bottom:264px;left:12px;right:12px;width:auto}
+  .hint{bottom:264px;font-size:11px}
+  .terminal{height:186px}
+  .dpad{bottom:206px}
+  .mobile-inspect{bottom:206px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div class="hud top">
+  <div class="brand">CYBER LAB 3D<small>SIMULADOR DE PENTEST · ALVO 10.10.10.5</small></div>
+  <div class="top-right">
+    <div class="top-actions">
+      <button class="icon-btn" id="audioBtn" title="Ativar/Desativar som">🔊 SOM: ON</button>
+      <div class="status" id="status">● LABORATÓRIO OFFLINE</div>
+      <div class="ai-status" id="aiStatus">IA: A LIGAR…</div>
+    </div>
+    <div class="radar-wrap"><canvas id="radar" width="112" height="140"></canvas></div>
+  </div>
+</div>
+
+<div class="hud mission">
+  <div class="mission-title">
+    <b id="missionTitle">MISSÃO 01 · RECONHECIMENTO</b>
+    <span class="xp" id="xpText">0 XP</span>
+  </div>
+  <div id="missionDesc">Executa um scan de rede para descobrir as portas do corredor.</div>
+  <span id="objective">Comando sugerido: nmap -sV 10.10.10.5</span>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+</div>
+
+<div class="crosshair"></div>
+<div class="hint" id="hint">E — inspeccionar</div>
+<div class="toast" id="toast"></div>
+
+<div id="doorPanel">
+  <h3 id="doorTitle">Objeto</h3>
+  <p id="doorInfo"></p>
+  <div class="panel-actions">
+    <button id="panelOpenBtn" style="display:none">Abrir porta</button>
+    <button id="inspectClose">Fechar</button>
+  </div>
+</div>
+
+<div id="serviceOverlay" role="dialog" aria-modal="true" aria-label="Interface do serviço">
+  <div class="service-window">
+    <div class="service-head"><strong id="serviceTitle">SERVIÇO</strong><button class="term-toggle" id="serviceClose">FECHAR ×</button></div>
+    <div class="service-body" id="serviceBody"></div>
+  </div>
+</div>
+
+<div id="mobileControls">
+  <div class="dpad">
+    <span></span><button data-dir="forward">↑</button><span></span>
+    <button data-dir="left">←</button><button data-dir="back">↓</button><button data-dir="right">→</button>
+  </div>
+  <button class="mobile-inspect" id="mobileInspectBtn">INSPECCIONAR</button>
+</div>
+
+<div class="terminal" id="terminalBox">
+  <div class="term-head">
+    <span>TERMINAL DE LABORATÓRIO · operator@cyberlab</span>
+    <div class="term-head-actions">
+      <span id="flagsHud" style="color:var(--green)">FLAGS: 0/4</span>
+      <button class="term-toggle" id="termToggle">MINIMIZAR</button>
+    </div>
+  </div>
+  <div id="output">
+    <div class="line good">CYBER LAB 3D v2.0 — laboratório de treino iniciado.</div>
+    <div class="line dim">Escreve "help" para ver todos os comandos. Tudo aqui é simulação local e segura.</div>
+  </div>
+  <form class="inputrow" id="form">
+    <span class="prompt">operator@cyberlab:~$</span>
+    <input id="command" autocomplete="off" spellcheck="false" placeholder="introduz um comando (ex: nmap -sV 10.10.10.5)..." aria-label="Comando">
+    <button class="exec" type="submit">EXECUTAR</button>
+  </form>
+</div>
+
+<div class="overlay" id="welcome">
+  <div class="dialog">
+    <h1>CYBER LAB 3D</h1>
+    <div class="sub">EDIÇÃO 2.0 · SALAS INTERATIVAS & MISSÕES</div>
+    <p>Explora um corredor de servidores em primeira pessoa, analisa serviços, abre portas animadas em 3D e entra nas salas interiores para encontrar pistas e flags.</p>
+    <ul>
+      <li><b>W, A, S, D / Setas</b>: mover · <b>Rato / Toque</b>: olhar em redor</li>
+      <li><b>E</b>: inspeccionar porta ou terminal dentro da sala</li>
+      <li><b>Terminal</b>: <code>nmap</code>, <code>open</code>, <code>ls</code>, <code>cat</code>, <code>unlock 3306 &lt;codigo&gt;</code></li>
+      <li><b>Setas ↑ / ↓</b> no terminal: histórico de comandos</li>
+    </ul>
+    <p class="controls">Todos os endereços IP, códigos e vulnerabilidades são fictícios para aprendizagem offline.</p>
+    <button id="start">ENTRAR NO LABORATÓRIO</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+// ===== DOM & ESTADO =====
+const root = document.querySelector('#game');
+const output = document.querySelector('#output');
+const input = document.querySelector('#command');
+const terminalBox = document.querySelector('#terminalBox');
+const radarCanvas = document.querySelector('#radar');
+const rctx = radarCanvas.getContext('2d');
+
+let audioEnabled = true;
+let audioCtx = null;
+let yaw = 0, pitch = 0, bobPhase = 0;
+let keys = {}, locked = false, nearTarget = null;
+let scanned = false, xp = 0;
+const openedRooms = new Set();
+const inspectedRooms = new Set();
+const foundFlags = new Set();
+let mysqlUnlocked = false;
+const missionState = { id:'MISSION-01', title:'Reconhecimento e investigação do servidor', objective:'Identificar os serviços, investigar o servidor HTTP, encontrar o código de acesso e obter a flag final da base de dados.', phase:'reconhecimento', rules:['Usar apenas o alvo fictício 10.10.10.5.','Não inventar portas, resultados de scan, códigos ou flags.','A base de dados 3306 só pode ser desbloqueada com DB-9942, encontrado na sala HTTP.','A IA pode orientar e alterar a apresentação do laboratório, mas não pode atribuir descobertas ao jogador.'], discovered:[], completed:[] };
+let aiBusy = false;
+let aiAvailable = false;
+let scanTimers = [];
+const cmdHistory = [];
+let histIndex = -1;
+const mobileMove = {};
+
+// ===== ÁUDIO SINTETIZADO (WEB AUDIO API) =====
+function initAudio(){
+  if(!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(AC) audioCtx = new AC();
+  }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+}
+function playTone(freq, dur=.09, type='sine', vol=.05, slideTo=null){
+  if(!audioEnabled) return;
+  try{
+    initAudio();
+    if(!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  }catch(_){}
+}
+const sfx = {
+  beep: () => playTone(660, .05, 'triangle', .03),
+  scan: () => playTone(320, .22, 'sawtooth', .03, 980),
+  door: () => playTone(180, .38, 'sawtooth', .04, 70),
+  ok: () => { playTone(523, .1, 'sine', .05); setTimeout(()=>playTone(784, .16, 'sine', .05), 90); },
+  err: () => playTone(170, .18, 'square', .04, 110)
+};
+document.querySelector('#audioBtn').onclick = () => {
+  audioEnabled = !audioEnabled;
+  document.querySelector('#audioBtn').textContent = audioEnabled ? '🔊 SOM: ON' : '🔇 SOM: OFF';
+};
+
+// ===== CENA THREE.JS =====
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030911);
+scene.fog = new THREE.FogExp2(0x030911, 0.028);
+
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 120);
+camera.position.set(0, 1.7, 7);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+root.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x88ddff, 0x0c1420, 1.25));
+const mainLight = new THREE.PointLight(0x28cfff, 26, 36);
+mainLight.position.set(0, 3.6, -2);
+scene.add(mainLight);
+
+const mat = (color, metalness = 0.2, roughness = 0.6, emissive = 0, emissiveIntensity = 1) =>
+  new THREE.MeshStandardMaterial({ color, metalness, roughness, emissive, emissiveIntensity });
+
+const floorMat = mat(0x0d1926, 0.72, 0.34);
+const wallMat = mat(0x132638, 0.55, 0.48);
+const trimMat = mat(0x1a566d, 0.65, 0.3, 0x062f3d, 0.9);
+const railMat = mat(0x0d2130, 0.8, 0.3);
+const ledCyanMat = mat(0x4deaff, 0.1, 0.2, 0x26b7d4, 1.4);
+
+function addBox(w, h, d, x, y, z, material, shadow = false){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+
+// Chão e teto do corredor (largura 12: x ∈ [-6, 6], z ∈ [-38, 10])
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 48), floorMat);
+floor.rotation.x = -Math.PI / 2;
+floor.position.set(0, 0, -14);
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Placas metálicas em relevo no chão
+for(let z = 8; z >= -36; z -= 2){
+  addBox(11.6, 0.02, 0.08, 0, 0.01, z, railMat);
+  if(z % 4 === 0){
+    addBox(0.08, 0.02, 1.9, -2.5, 0.01, z - 1, ledCyanMat);
+    addBox(0.08, 0.02, 1.9, 2.5, 0.01, z - 1, ledCyanMat);
+  }
+}
+
+// Teto e bandejas de cabos
+addBox(12, 0.22, 48, 0, 4.1, -14, wallMat);
+addBox(0.35, 0.12, 48, -1.8, 3.88, -14, railMat);
+addBox(0.35, 0.12, 48, 1.8, 3.88, -14, railMat);
+
+// Arcos luminosos ao longo do corredor
+for(let z = 6; z >= -34; z -= 4){
+  addBox(0.18, 4.0, 0.18, -5.88, 2.0, z, trimMat);
+  addBox(0.18, 4.0, 0.18, 5.88, 2.0, z, trimMat);
+  addBox(11.9, 0.14, 0.18, 0, 3.92, z, trimMat);
+  addBox(1.8, 0.06, 0.18, 0, 3.82, z, ledCyanMat);
+  if(z % 8 === 0){
+    const lamp = new THREE.PointLight(0x30ccff, 7, 11);
+    lamp.position.set(0, 3.5, z);
+    scene.add(lamp);
+  }
+}
+
+// Parede de fundo + servidores com LEDs animados
+addBox(12.2, 4.2, 0.3, 0, 2.0, -38, wallMat);
+const blinkLeds = [];
+for(let i = 0; i < 6; i++){
+  const sx = -4.2 + i * 1.68;
+  addBox(1.1, 3.1, 0.7, sx, 1.55, -36.9, mat(0x0b1622, 0.7, 0.35));
+  for(let row = 0; row < 5; row++){
+    const c = (row + i) % 3 === 0 ? 0x57ff9b : 0x4deaff;
+    const ledMat = mat(c, 0.1, 0.2, c, 1.2);
+    addBox(0.75, 0.05, 0.04, sx, 0.65 + row * 0.48, -36.53, ledMat);
+    blinkLeds.push({ mat: ledMat, speed: 1.5 + Math.random() * 4, phase: Math.random() * Math.PI * 2 });
+  }
+}
+
+// Núcleo holográfico giratório no fim do corredor
+const holoGroup = new THREE.Group();
+holoGroup.position.set(0, 1.85, -31.5);
+const holoCore = new THREE.Mesh(
+  new THREE.OctahedronGeometry(0.9, 0),
+  new THREE.MeshBasicMaterial({ color: 0x4deaff, wireframe: true, transparent: true, opacity: 0.75 })
+);
+const holoRing = new THREE.Mesh(
+  new THREE.TorusGeometry(1.45, 0.03, 12, 48),
+  new THREE.MeshBasicMaterial({ color: 0x57ff9b, transparent: true, opacity: 0.7 })
+);
+holoRing.rotation.x = Math.PI / 2.2;
+holoGroup.add(holoCore, holoRing);
+scene.add(holoGroup);
+const holoLight = new THREE.PointLight(0x4deaff, 12, 14);
+holoLight.position.set(0, 1.9, -31.5);
+scene.add(holoLight);
+
+// Partículas subtis de poeira digital
+const pCount = 140;
+const pPos = new Float32Array(pCount * 3);
+for(let i = 0; i < pCount; i++){
+  pPos[i * 3] = (Math.random() - 0.5) * 11;
+  pPos[i * 3 + 1] = Math.random() * 3.8 + 0.1;
+  pPos[i * 3 + 2] = Math.random() * 44 - 36;
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x7ef2ff, size: 0.06, transparent: true, opacity: 0.55 }));
+scene.add(particles);
+
+// ===== PORTAS E SALAS INTERIORES =====
+const doorData = [
+  {
+    port: 22, service: 'SSH', side: -1, z: 0, state: 'unknown', isOpen: false,
+    accent: 0x4deaff, file: 'ssh_keys.txt', flag: 'FLAG{ssh_k3y_l3ak_22}',
+    clue: 'Acesso SSH de demonstração. Ficheiro encontrado: ssh_keys.txt\nContém nota: "O serviço HTTP guarda o código de desbloqueio do MySQL."',
+    desc: 'Acesso remoto seguro simulado com chaves de treino.'
+  },
+  {
+    port: 80, service: 'HTTP', side: 1, z: -8, state: 'unknown', isOpen: false,
+    accent: 0x57ff9b, file: 'backup_config.txt', flag: 'FLAG{w3b_d1r_b4ckup_80}',
+    clue: 'Servidor web de treino. Ficheiro encontrado: backup_config.txt\n🔑 CÓDIGO MYSQL (3306): DB-9942\nUsa: unlock 3306 DB-9942',
+    desc: 'Servidor web com ficheiro de configuração exposto.'
+  },
+  {
+    port: 443, service: 'HTTPS', side: -1, z: -16, state: 'unknown', isOpen: false,
+    accent: 0xa27bff, file: 'tls_cert.txt', flag: 'FLAG{tls_v1_3_s3cur3_443}',
+    clue: 'Servidor HTTPS com certificado TLS 1.3 válido.\nNota de auditoria: "O código DB-9942 desbloqueia a base de dados 3306."',
+    desc: 'Serviço web encriptado com camada TLS simulada.'
+  },
+  {
+    port: 3306, service: 'MYSQL', side: 1, z: -24, state: 'unknown', isOpen: false,
+    accent: 0xffc857, file: 'root_flag.txt', flag: 'FLAG{r00t_mysql_m4st3r_3306}',
+    clue: 'Base de dados principal comprometida em ambiente de treino!\n🏆 FLAG FINAL: FLAG{r00t_mysql_m4st3r_3306}',
+    desc: 'Base de dados filtrada. Requer o código secreto (DB-9942).'
+  }
+];
+
+function drawLabelCanvas(canvas, text, colorHex){
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#061522';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10);
+  ctx.fillStyle = '#eefdff';
+  ctx.font = 'bold 44px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, canvas.width / 2, 78);
+}
+
+function makeLabel(text, x, y, z, colorHex = '#4deaff'){
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 128;
+  drawLabelCanvas(canvas, text, colorHex);
+  const tex = new THREE.CanvasTexture(canvas);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sprite.position.set(x, y, z);
+  sprite.scale.set(2.3, 0.56, 1);
+  scene.add(sprite);
+  return { sprite, canvas, tex };
+}
+
+// Paredes laterais segmentadas (aberturas para as portas de largura 2.2m)
+function buildSideWall(side){
+  const x = side * 6;
+  const doorZs = doorData.filter(d => d.side === side).map(d => d.z).sort((a, b) => b - a);
+  let cursor = 10;
+  for(const dz of doorZs){
+    const topEnd = dz + 1.1;
+    if(cursor > topEnd){
+      const len = cursor - topEnd;
+      addBox(0.24, 4.0, len, x, 2.0, topEnd + len / 2, wallMat);
+    }
+    // Lintel acima da porta
+    addBox(0.24, 1.0, 2.2, x, 3.5, dz, wallMat);
+    cursor = dz - 1.1;
+  }
+  if(cursor > -38){
+    const len = cursor - (-38);
+    addBox(0.24, 4.0, len, x, 2.0, -38 + len / 2, wallMat);
+  }
+}
+buildSideWall(-1);
+buildSideWall(1);
+
+// Construir cada porta deslizante + mini-sala interior
+for(const d of doorData){
+  const wallX = d.side * 6.0;
+  // Moldura da porta
+  addBox(0.26, 3.05, 0.16, wallX, 1.52, d.z - 1.1, trimMat);
+  addBox(0.26, 3.05, 0.16, wallX, 1.52, d.z + 1.1, trimMat);
+
+  // Painel deslizante (anima em Z)
+  const panelMat = mat(0x223b4e, 0.72, 0.34, 0x05131e, 0.6);
+  const stripMat = mat(0x4deaff, 0.15, 0.2, 0x4deaff, 1.2);
+  const panel = addBox(0.14, 2.95, 2.06, wallX - d.side * 0.08, 1.48, d.z, panelMat);
+  const strip = addBox(0.06, 2.4, 0.1, wallX - d.side * 0.17, 1.48, d.z, stripMat);
+  panel.userData.baseZ = d.z;
+  d.mesh = panel;
+  d.meshMat = panelMat;
+  d.strip = strip;
+  d.stripMat = stripMat;
+  d.label = makeLabel(`${d.port} / ${d.service}`, d.side * 5.5, 3.35, d.z, '#4deaff');
+  d.openProgress = 0;
+
+  // Mini-sala interior (profundidade 4.2m, largura 4.2m)
+  const roomX = d.side * 8.1;
+  const rFloor = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), mat(0x0b1622, 0.6, 0.4));
+  rFloor.rotation.x = -Math.PI / 2;
+  rFloor.position.set(roomX, 0.01, d.z);
+  scene.add(rFloor);
+
+  addBox(4.4, 0.2, 4.4, roomX, 4.0, d.z, wallMat);
+  addBox(0.22, 4.0, 4.4, d.side * 10.2, 2.0, d.z, wallMat);
+  addBox(4.4, 4.0, 0.22, roomX, 2.0, d.z - 2.1, wallMat);
+  addBox(4.4, 4.0, 0.22, roomX, 2.0, d.z + 2.1, wallMat);
+
+  const roomLight = new THREE.PointLight(d.accent, 9, 8);
+  roomLight.position.set(roomX, 3.2, d.z);
+  scene.add(roomLight);
+
+  // Consola / objeto de evidência no interior da sala
+  const deskX = d.side * 9.1;
+  addBox(0.8, 0.95, 1.6, deskX, 0.48, d.z, mat(0x162b3d, 0.7, 0.35));
+  const screenMat = mat(d.accent, 0.2, 0.2, d.accent, 0.9);
+  const screen = addBox(0.12, 0.65, 1.0, deskX - d.side * 0.1, 1.32, d.z, screenMat);
+  d.evidencePos = new THREE.Vector3(deskX, 1.3, d.z);
+  d.screen = screen;
+}
+
+// ===== FUNÇÕES DE HUD, LOG & MISSÕES =====
+function log(text, cls = ''){
+  const div = document.createElement('div');
+  div.className = 'line ' + cls;
+  div.textContent = text;
+  output.appendChild(div);
+  output.scrollTop = output.scrollHeight;
+}
+function toast(msg){
+  const t = document.querySelector('#toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 2800);
+}
+
+function setDoorVisual(d, state){
+  d.state = state;
+  const hex = state === 'open' ? 0x57ff9b : state === 'filtered' ? 0xffc857 : 0x4deaff;
+  const css = state === 'open' ? '#57ff9b' : state === 'filtered' ? '#ffc857' : '#4deaff';
+  d.stripMat.color.setHex(hex);
+  d.stripMat.emissive.setHex(hex);
+  d.meshMat.color.setHex(state === 'open' ? 0x163d34 : state === 'filtered' ? 0x3b3119 : 0x223b4e);
+  drawLabelCanvas(d.label.canvas, `${d.port} / ${d.service}`, css);
+  d.label.tex.needsUpdate = true;
+}
+
+function updateMissionHUD(){
+  missionState.phase = !scanned ? 'reconhecimento' : foundFlags.has(doorData[3].flag) ? 'concluida' : (openedRooms.size < 2 || !foundFlags.has(doorData[1].flag)) ? 'acesso-e-inspeccao' : 'flag-final';
+  missionState.discovered = doorData.filter(d => d.state !== 'unknown').map(d => ({port:d.port, service:d.service, state:d.state}));
+  missionState.completed = [...foundFlags];
+  const mTitle = document.querySelector('#missionTitle');
+  const mDesc = document.querySelector('#missionDesc');
+  const obj = document.querySelector('#objective');
+  document.querySelector('#xpText').textContent = `${xp} XP`;
+  document.querySelector('#flagsHud').textContent = `FLAGS: ${foundFlags.size}/4`;
+
+  let progress = 0;
+  if(scanned) progress += 25;
+  progress += Math.min(openedRooms.size, 2) * 15;
+  progress += Math.min(foundFlags.size, 3) * 10;
+  if(foundFlags.has(doorData[3].flag)) progress = 100;
+  document.querySelector('#progressFill').style.width = `${progress}%`;
+
+  if(!scanned){
+    mTitle.textContent = 'MISSÃO 01 · RECONHECIMENTO';
+    mDesc.textContent = 'Executa um scan de rede para descobrir as portas do corredor.';
+    obj.textContent = 'Comando sugerido: nmap -sV 10.10.10.5';
+  } else if(foundFlags.has(doorData[3].flag)){
+    mTitle.textContent = '✅ LABORATÓRIO CONCLUÍDO';
+    mDesc.textContent = 'Obtiveste a flag final na sala MySQL (3306)!';
+    obj.textContent = `Flags recolhidas: ${foundFlags.size}/4 · Pontuação: ${xp} XP`;
+  } else if(openedRooms.size < 2 || !foundFlags.has(doorData[1].flag)){
+    mTitle.textContent = 'MISSÃO 02 · ACESSO & INSPEÇÃO';
+    mDesc.textContent = 'Abre portas (open 22, open 80 ou open 443) e entra para recolher pistas.';
+    obj.textContent = `Salas abertas: ${openedRooms.size}/2 · Dica: procura o código na sala 80.`;
+  } else {
+    mTitle.textContent = 'MISSÃO 03 · FLAG FINAL (3306)';
+    mDesc.textContent = 'Usa o código encontrado para desbloquear a porta filtrada 3306.';
+    obj.textContent = 'Comando: unlock 3306 DB-9942';
+  }
+}
+
+function collectEvidence(d){
+  if(!foundFlags.has(d.flag)){
+    foundFlags.add(d.flag);
+    xp += d.port === 3306 ? 250 : 100;
+    sfx.ok();
+    toast(`Flag capturada: ${d.flag}`);
+    log(`[FLAG] ${d.flag} (+${d.port === 3306 ? 250 : 100} XP)`, 'good');
+    updateMissionHUD();
+  }
+}
+
+// ===== PAINEL DE INSPEÇÃO =====
+function showPanel(target){
+  const panel = document.querySelector('#doorPanel');
+  const title = document.querySelector('#doorTitle');
+  const info = document.querySelector('#doorInfo');
+  const openBtn = document.querySelector('#panelOpenBtn');
+  const d = target.door;
+
+  if(target.type === 'evidence'){
+    title.textContent = `CONSOLA · ${d.port} / ${d.service}`;
+    info.textContent = d.clue;
+    openBtn.style.display = 'none';
+    collectEvidence(d);
+  } else {
+    title.textContent = `PORTA ${d.port} · ${d.service}`;
+    info.textContent = `Estado: ${d.state.toUpperCase()}\n${d.desc}`;
+    if(d.state === 'open' && !d.isOpen){
+      openBtn.style.display = 'inline-block';
+      openBtn.onclick = () => {
+        runCommand(`open ${d.port}`);
+        panel.style.display = 'none';
+      };
+    } else {
+      openBtn.style.display = 'none';
+    }
+  }
+  panel.style.display = 'block';
+  sfx.beep();
+}
+document.querySelector('#inspectClose').onclick = () => {
+  document.querySelector('#doorPanel').style.display = 'none';
+};
+
+// ===== INTERFACE DINÂMICA DOS SERVIÇOS =====
+function showServiceInterface(port, reason='Acesso ao serviço autorizado pela missão.'){
+  const d = doorData.find(x => x.port === Number(port));
+  if(!d || !d.isOpen){ log('A interface não pode ser apresentada: a sala não está aberta.', 'warn'); return; }
+  const overlay = document.querySelector('#serviceOverlay');
+  const body = document.querySelector('#serviceBody');
+  document.querySelector('#serviceTitle').textContent = `${d.port}/TCP · ${d.service} · AMBIENTE SIMULADO`;
+  body.replaceChildren();
+  const heading = document.createElement('h2'); heading.textContent = d.service === 'HTTP' ? 'Servidor Web de Treino' : `Serviço ${d.service}`;
+  const intro = document.createElement('p'); intro.textContent = `${d.desc} ${reason}`;
+  body.append(heading,intro);
+  const grid = document.createElement('div'); grid.className = 'service-grid';
+  const cards = d.port === 80 ? [
+    ['Página inicial','Portal interno de demonstração · cyberlab.local'],
+    ['Tecnologia','HTTP · servidor fictício · ambiente de treino'],
+    ['Directório /backup','Ficheiro disponível: backup_config.txt'],
+    ['Próximo passo','Investiga o ficheiro de configuração através do terminal: ls e cat backup_config.txt']
+  ] : d.port === 22 ? [['Acesso SSH','Autenticação simulada por chave.'],['Evidência',d.file],['Próximo passo','Inspecciona a consola da sala e procura pistas.']] : d.port === 443 ? [['TLS','Certificado fictício TLS 1.3.'],['Evidência',d.file],['Próximo passo','Consulta os detalhes do certificado na consola.']] : [['Base de dados','MySQL de laboratório.'],['Estado',mysqlUnlocked ? 'Desbloqueada' : 'Acesso condicionado'],['Evidência',d.file]];
+  for(const [name,value] of cards){ const card=document.createElement('div'); card.className='service-card'; const b=document.createElement('b'); b.textContent=name; const span=document.createElement('span'); span.textContent=value; card.append(b,span); grid.append(card); }
+  body.append(grid);
+  overlay.style.display='flex';
+  log(`Interface dinâmica do serviço ${d.port}/${d.service} apresentada.`, 'good');
+}
+document.querySelector('#serviceClose').onclick = () => document.querySelector('#serviceOverlay').style.display='none';
+
+function getGameContext(){
+  return {
+    mission: {...missionState},
+    recentCommands: cmdHistory.slice(-10),
+    player: {position:{x:Number(camera.position.x.toFixed(2)),y:Number(camera.position.y.toFixed(2)),z:Number(camera.position.z.toFixed(2))},nearby:nearTarget ? {type:nearTarget.type,port:nearTarget.door.port} : null},
+    world: {target:'10.10.10.5 (fictício)', doors:doorData.map(d=>({port:d.port,service:d.service,state:d.state,isOpen:d.isOpen,file:d.file,description:d.desc})), openedRooms:[...openedRooms], inspectedRooms:[...inspectedRooms], foundFlags:[...foundFlags], scanned, mysqlUnlocked, xp},
+    safety:'Simulação local. Nunca executar scans reais, comandos do sistema ou acções fora deste jogo.'
+  };
+}
+
+async function askCyberAI(command){
+  const status=document.querySelector('#aiStatus');
+  if(aiBusy) return;
+  aiBusy=true; status.textContent='IA: A PENSAR…'; status.style.color='var(--amber)';
+  try{
+    const response=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,context:getGameContext()})});
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    if(typeof data.message==='string' && data.message.trim()) log(`[CYBER AI] ${data.message.trim()}`,'cyan');
+    for(const action of (Array.isArray(data.actions)?data.actions:[])) applyAIAction(action);
+    aiAvailable=true; status.textContent='IA: ONLINE'; status.style.color='var(--green)';
+  }catch(err){
+    status.textContent='IA: OFFLINE'; status.style.color='var(--red)';
+    if(!aiAvailable) log('IA indisponível. O jogo continua funcional em modo local. Configura a API no servidor e reinicia.','warn');
+    else log(`IA temporariamente indisponível: ${err.message}`,'warn');
+  }finally{aiBusy=false;}
+}
+
+function applyAIAction(action){
+  if(!action || typeof action!=='object') return;
+  if(action.type==='show_service_interface'){
+    const d=doorData.find(x=>x.port===Number(action.port));
+    if(d && d.isOpen) showServiceInterface(d.port, 'A IA contextualizou o serviço com base na missão activa.');
+  } else if(action.type==='open_door'){
+    const d=doorData.find(x=>x.port===Number(action.port));
+    if(d && scanned && d.state==='open' && !d.isOpen){
+      d.isOpen=true; openedRooms.add(d.port); xp+=50; sfx.door(); toast(`CYBER AI autorizou a abertura da porta ${d.port}`);
+      log(`A CYBER AI decidiu abrir a porta ${d.port} (${d.service}) de acordo com a missão.`, 'good');
+      updateMissionHUD(); showServiceInterface(d.port, 'A IA decidiu preparar esta interface com base na fase actual da missão.');
+    }
+  } else if(action.type==='show_hint' && typeof action.text==='string'){
+    log(`[PISTA DA IA] ${action.text.slice(0,350)}`,'warn');
+  } else if(action.type==='set_door_state'){
+    const d=doorData.find(x=>x.port===Number(action.port));
+    // A IA só pode reflectir estados já confirmados pela simulação; nunca inventar descobertas.
+    if(d && ['open','filtered','closed','unknown'].includes(action.state) && d.state===action.state) toast(`Estado confirmado: porta ${d.port} ${d.state}`);
+  }
+}
+
+async function checkAI(){
+  try{const r=await fetch('/api/health');const d=await r.json();aiAvailable=!!d.configured;const el=document.querySelector('#aiStatus');el.textContent=aiAvailable?'IA: ONLINE':'IA: CONFIGURAR';el.style.color=aiAvailable?'var(--green)':'var(--amber)';}
+  catch(_){const el=document.querySelector('#aiStatus');el.textContent='IA: SERVIDOR OFF';el.style.color='var(--red)';}
+}
+
+// ===== TERMINAL =====
+function runLocalCommand(raw){
+  const trimmed = raw.trim();
+  if(!trimmed) return;
+  cmdHistory.push(trimmed);
+  histIndex = cmdHistory.length;
+  log(`operator@cyberlab:~$ ${trimmed}`, 'cyan');
+
+  const parts = trimmed.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+
+  switch(cmd){
+    case 'help':
+      log('COMANDOS DISPONÍVEIS:', 'cyan');
+      log('  nmap -sV 10.10.10.5   reconhecimento de portas simulado');
+      log('  scan                  atalho rápido para o scan');
+      log('  open <porta>          abre fisicamente uma porta (22, 80, 443, 3306)');
+      log('  inspect <porta>       mostra detalhes do serviço');
+      log('  ls                    lista ficheiros descobertos');
+      log('  cat <ficheiro>        lê o conteúdo de um ficheiro');
+      log('  unlock 3306 <codigo>  desbloqueia a porta filtrada MySQL');
+      log('  status / whoami / back / clear');
+      break;
+
+    case 'whoami':
+      log('operator (Equipa de Auditoria · Nível de Treino)', 'good');
+      break;
+
+    case 'nmap':
+    case 'scan': {
+      scanTimers.forEach(clearTimeout);
+      scanTimers = [];
+      scanned = true;
+      sfx.scan();
+      log('A executar varrimento simulado em 10.10.10.5 ...', 'warn');
+      doorData.forEach((d, i) => {
+        const t = setTimeout(() => {
+          const st = (d.port === 3306 && !mysqlUnlocked) ? 'filtered' : 'open';
+          setDoorVisual(d, st);
+          log(`${d.port}/tcp   ${st.padEnd(9)} ${d.service}`, st === 'open' ? 'good' : 'warn');
+          if(i === doorData.length - 1){
+            xp = Math.max(xp, 100);
+            sfx.ok();
+            log('Varrimento concluído. Usa "open <porta>" para abrir uma sala.', 'good');
+            updateMissionHUD();
+          }
+        }, 300 * (i + 1));
+        scanTimers.push(t);
+      });
+      break;
+    }
+
+    case 'open': {
+      const p = Number(parts[1]);
+      const d = doorData.find(x => x.port === p);
+      if(!d){ log('Porta inválida. Usa: 22, 80, 443 ou 3306.', 'bad'); sfx.err(); break; }
+      if(!scanned){ log('Executa primeiro "nmap" ou "scan".', 'warn'); sfx.err(); break; }
+      if(d.state === 'filtered'){
+        log('Porta 3306 está FILTRADA. Encontra o código na sala 80 e usa: unlock 3306 <codigo>', 'bad');
+        sfx.err();
+        break;
+      }
+      if(!d.isOpen){
+        if(aiAvailable){
+          log(`Pedido enviado à CYBER AI: avaliar abertura da porta ${d.port} segundo a missão.`, 'warn');
+        } else {
+          d.isOpen = true; openedRooms.add(d.port); xp += 50; sfx.door();
+          toast(`Porta ${d.port} aberta em modo local`);
+          log(`Porta ${d.port} (${d.service}) aberta em modo local.`, 'good');
+          showServiceInterface(d.port, 'Interface preparada em modo local.');
+        }
+      } else {
+        log(`A porta ${d.port} já está aberta.`, 'dim');
+      }
+      updateMissionHUD();
+      break;
+    }
+
+    case 'unlock': {
+      const p = Number(parts[1]);
+      const code = (parts[2] || '').toUpperCase();
+      if(p !== 3306){ log('Uso: unlock 3306 <codigo>', 'warn'); break; }
+      if(code === 'DB-9942'){
+        mysqlUnlocked = true;
+        const d = doorData.find(x => x.port === 3306);
+        setDoorVisual(d, 'open');
+        d.isOpen = true;
+        openedRooms.add(3306);
+        sfx.ok();
+        sfx.door();
+        toast('Porta 3306 desbloqueada!');
+        log('Acesso autorizado! Porta 3306 (MYSQL) desbloqueada e aberta.', 'good');
+        showServiceInterface(3306, 'A base de dados foi desbloqueada pela condição definida na missão.');
+        updateMissionHUD();
+      } else {
+        sfx.err();
+        log('Código inválido. Dica: explora a sala 80 (HTTP).', 'bad');
+      }
+      break;
+    }
+
+    case 'inspect': {
+      const p = Number(parts[1]);
+      const d = doorData.find(x => x.port === p);
+      if(!d){ log('Indica uma porta válida: 22, 80, 443 ou 3306.', 'bad'); sfx.err(); break; }
+      inspectedRooms.add(d.port);
+      log(`${d.port}/tcp · ${d.service} · ${d.state.toUpperCase()}`, 'cyan');
+      log(d.desc);
+      if(d.isOpen) log(`Ficheiro disponível nesta sala: ${d.file}`, 'good');
+      break;
+    }
+
+    case 'ls': {
+      const openList = doorData.filter(d => d.isOpen);
+      if(!openList.length){ log('Nenhuma sala aberta ainda. Usa "open <porta>".', 'dim'); break; }
+      log(openList.map(d => `${d.file}  (sala ${d.port})`).join('\n'), 'cyan');
+      break;
+    }
+
+    case 'cat': {
+      const fname = (parts[1] || '').toLowerCase();
+      const d = doorData.find(x => x.file.toLowerCase() === fname && x.isOpen);
+      if(!d){ log('Ficheiro não encontrado ou sala fechada. Usa "ls".', 'bad'); sfx.err(); break; }
+      log(d.clue);
+      collectEvidence(d);
+      break;
+    }
+
+    case 'back':
+      camera.position.set(0, 1.7, 4);
+      yaw = 0; pitch = 0;
+      document.querySelector('#doorPanel').style.display = 'none';
+      log('Regressaste à entrada do corredor.', 'dim');
+      break;
+
+    case 'status':
+      log(`XP: ${xp} | Scan: ${scanned ? 'OK' : 'Pendente'} | Salas abertas: ${openedRooms.size}/4 | Flags: ${foundFlags.size}/4`, 'good');
+      break;
+
+    case 'clear':
+      output.innerHTML = '';
+      break;
+
+    default:
+      sfx.err();
+      log(`Comando "${cmd}" desconhecido. Escreve "help".`, 'bad');
+  }
+}
+
+async async function runCommand(raw){
+  const command=raw.trim();
+  if(!command) return;
+  runLocalCommand(command);
+  const base=command.toLowerCase().split(/\s+/)[0];
+  if(['clear','help','whoami','back'].includes(base)) return;
+  // O scan tem animação temporal; a IA só recebe o estado depois de os resultados estarem aplicados.
+  if(base==='scan' || base==='nmap') setTimeout(()=>askCyberAI(command+' (scan concluído; avalia o estado actualizado da missão)'), 1450);
+  else await askCyberAI(command);
+}
+
+document.querySelector('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  runCommand(input.value);
+  input.value = '';
+});
+input.addEventListener('keydown', e => {
+  if(e.key === 'ArrowUp' && cmdHistory.length){
+    e.preventDefault();
+    histIndex = Math.max(0, histIndex - 1);
+    input.value = cmdHistory[histIndex] || '';
+  } else if(e.key === 'ArrowDown' && cmdHistory.length){
+    e.preventDefault();
+    histIndex = Math.min(cmdHistory.length, histIndex + 1);
+    input.value = cmdHistory[histIndex] || '';
+  }
+});
+
+// Minimizar / expandir terminal
+document.querySelector('#termToggle').onclick = () => {
+  const collapsed = terminalBox.classList.toggle('collapsed');
+  document.querySelector('#termToggle').textContent = collapsed ? 'EXPANDIR' : 'MINIMIZAR';
+};
+
+// ===== CONTROLOS DESKTOP & MOBILE =====
+const isTouchDevice = matchMedia('(pointer: coarse)').matches || innerWidth <= 700;
+if(isTouchDevice){
+  document.querySelector('#mobileControls').style.display = 'block';
+  document.querySelectorAll('.dpad button').forEach(btn => {
+    const dir = btn.dataset.dir;
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); mobileMove[dir] = true; });
+    btn.addEventListener('pointerup', () => { mobileMove[dir] = false; });
+    btn.addEventListener('pointerleave', () => { mobileMove[dir] = false; });
+  });
+  document.querySelector('#mobileInspectBtn').onclick = () => { if(nearTarget) showPanel(nearTarget); };
+
+  let lastTouch = null;
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if(e.pointerType === 'touch') lastTouch = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if(!lastTouch || e.pointerType !== 'touch') return;
+    yaw -= (e.clientX - lastTouch.x) * 0.006;
+    pitch = THREE.MathUtils.clamp(pitch - (e.clientY - lastTouch.y) * 0.005, -1.2, 1.2);
+    lastTouch = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener('pointerup', () => { lastTouch = null; });
+}
+
+document.querySelector('#start').onclick = () => {
+  initAudio();
+  document.querySelector('#welcome').style.display = 'none';
+  if(!isTouchDevice) renderer.domElement.requestPointerLock?.();
+  sfx.beep();
+};
+
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+});
+document.addEventListener('mousemove', e => {
+  if(!locked) return;
+  yaw -= e.movementX * 0.0022;
+  pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.2, 1.2);
+});
+renderer.domElement.addEventListener('click', () => {
+  if(!isTouchDevice && !locked && document.querySelector('#welcome').style.display === 'none'){
+    renderer.domElement.requestPointerLock?.();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if(document.activeElement === input) return;
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if(k === 'e' && nearTarget) showPanel(nearTarget);
+  if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+// ===== COLISÕES & DETEÇÃO DE ALVOS =====
+function canEnterRoomAt(x, z){
+  const side = x < 0 ? -1 : 1;
+  for(const d of doorData){
+    if(d.side === side && d.isOpen && Math.abs(z - d.z) < 0.95) return d;
+  }
+  return null;
+}
+
+function clampPlayer(nx, nz){
+  nz = THREE.MathUtils.clamp(nz, -35.8, 8.6);
+  const absX = Math.abs(nx);
+  if(absX <= 5.2) return { x: nx, z: nz };
+
+  const room = canEnterRoomAt(nx, nz);
+  if(room){
+    // Dentro da sala aberta (x até ±9.4, z limitado à largura da sala)
+    const clampedX = room.side < 0
+      ? THREE.MathUtils.clamp(nx, -9.2, 5.2)
+      : THREE.MathUtils.clamp(nx, -5.2, 9.2);
+    const clampedZ = Math.abs(camera.position.x) > 5.5
+      ? THREE.MathUtils.clamp(nz, room.z - 1.5, room.z + 1.5)
+      : nz;
+    return { x: clampedX, z: clampedZ };
+  }
+  return { x: Math.sign(nx) * 5.2, z: nz };
+}
+
+function findNearTarget(){
+  const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+  let best = null, minDist = 3.0;
+  for(const d of doorData){
+    // Consola interior (prioridade quando perto dela)
+    const evDist = camera.position.distanceTo(d.evidencePos);
+    if(d.isOpen && evDist < 2.6){
+      return { type: 'evidence', door: d, label: `E — ler consola (${d.file})` };
+    }
+    // Porta no corredor
+    const doorPos = new THREE.Vector3(d.side * 5.8, 1.5, d.z);
+    const v = new THREE.Vector3().subVectors(doorPos, camera.position);
+    const dist = v.length();
+    if(dist < minDist && fwd.dot(v.normalize()) > 0.3){
+      minDist = dist;
+      best = { type: 'door', door: d, label: `E — inspeccionar porta ${d.port} (${d.service})` };
+    }
+  }
+  return best;
+}
+
+// ===== RADAR MINIMAPA =====
+function drawRadar(){
+  const w = radarCanvas.width, h = radarCanvas.height;
+  rctx.clearRect(0, 0, w, h);
+  rctx.strokeStyle = 'rgba(77,234,255,0.22)';
+  rctx.strokeRect(18, 8, w - 36, h - 16);
+
+  const mapX = x => w / 2 + x * 4.1;
+  const mapY = z => ((8 - z) / 46) * (h - 20) + 10;
+
+  for(const d of doorData){
+    const col = d.state === 'open' ? '#57ff9b' : d.state === 'filtered' ? '#ffc857' : '#4deaff';
+    rctx.fillStyle = col;
+    const rx = d.side < 0 ? 12 : w - 20;
+    rctx.fillRect(rx, mapY(d.z) - 5, 8, 10);
+  }
+
+  // Jogador
+  const px = mapX(camera.position.x), py = mapY(camera.position.z);
+  rctx.save();
+  rctx.translate(px, py);
+  rctx.rotate(-yaw);
+  rctx.fillStyle = '#ffffff';
+  rctx.beginPath();
+  rctx.moveTo(0, -6);
+  rctx.lineTo(4, 5);
+  rctx.lineTo(-4, 5);
+  rctx.closePath();
+  rctx.fill();
+  rctx.restore();
+}
+
+// ===== LOOP PRINCIPAL =====
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  const fwd = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
+  const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+  const move = new THREE.Vector3();
+  if(keys.w || keys.arrowup || mobileMove.forward) move.add(fwd);
+  if(keys.s || keys.arrowdown || mobileMove.back) move.sub(fwd);
+  if(keys.d || keys.arrowright || mobileMove.right) move.add(right);
+  if(keys.a || keys.arrowleft || mobileMove.left) move.sub(right);
+
+  if(move.lengthSq() > 0){
+    move.normalize().multiplyScalar(5.8 * dt);
+    const next = clampPlayer(camera.position.x + move.x, camera.position.z + move.z);
+    camera.position.x = next.x;
+    camera.position.z = next.z;
+    bobPhase += dt * 10;
+    camera.position.y = 1.7 + Math.sin(bobPhase) * 0.035;
+  } else {
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.7, 0.15);
+  }
+
+  // Animação suave das portas deslizantes
+  for(const d of doorData){
+    const targetOpen = d.isOpen ? 1 : 0;
+    d.openProgress = THREE.MathUtils.lerp(d.openProgress, targetOpen, 0.08);
+    d.mesh.position.z = d.z + d.openProgress * 2.0;
+    d.strip.position.z = d.z + d.openProgress * 2.0;
+  }
+
+  // Animação do holograma, LEDs e partículas
+  holoCore.rotation.y = t * 0.7;
+  holoCore.rotation.x = t * 0.35;
+  holoRing.rotation.z = -t * 0.5;
+  holoGroup.position.y = 1.85 + Math.sin(t * 2.0) * 0.12;
+  particles.rotation.y = t * 0.012;
+
+  for(const l of blinkLeds){
+    l.mat.emissiveIntensity = 0.35 + 0.9 * (Math.sin(t * l.speed + l.phase) * 0.5 + 0.5);
+  }
+
+  // Deteção de alvo próximo
+  nearTarget = findNearTarget();
+  const hint = document.querySelector('#hint');
+  if(nearTarget){
+    hint.textContent = nearTarget.label;
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+
+  drawRadar();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+updateMissionHUD();
+checkAI();
+animate();
+</script>
+</body>
+</html>
