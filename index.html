@@ -952,22 +952,50 @@ async function runCommand(raw){
   aiBusy = true;
   status.textContent = 'IA TERMINAL: A PROCESSAR';
   status.style.color = 'var(--amber)';
+  const controller = new AbortController();
+  const requestTimeout = setTimeout(() => controller.abort(), 20000);
   try {
     const response = await fetch('/api/world/terminal', {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({world_id:activeWorldId, command})
+      body:JSON.stringify({world_id:activeWorldId, command}),
+      cache:'no-store',
+      signal:controller.signal
     });
     const data = await response.json();
     if(!response.ok) throw new Error(data.error || 'Erro no terminal virtual.');
-    if(data.terminal_output) { log(data.terminal_output, Number(data.exit_code) === 0 ? 'good' : 'bad'); if(Number(data.exit_code)!==0) lastTerminalError=data.terminal_output; }
-    await refreshGeneratedWorld();
+    const exitCode = Number(data.exit_code);
+    if(data.terminal_output) {
+      log(data.terminal_output, exitCode === 0 ? 'good' : 'bad');
+      if(exitCode !== 0) lastTerminalError=data.terminal_output;
+      else lastTerminalError='';
+    } else if(exitCode === 0) {
+      // mkdir, touch, cd, chmod e outros comandos POSIX podem concluir sem stdout.
+      // A confirmação visual evita parecer que o terminal ficou bloqueado.
+      log('[comando concluído sem saída · código 0]', 'dim');
+      lastTerminalError='';
+    } else {
+      log('[comando terminou com código ' + exitCode + ']', 'bad');
+    }
     status.textContent = 'IA TERMINAL: ONLINE';
     status.style.color = 'var(--green)';
+    // A execução já foi confirmada. Uma falha ao actualizar o painel 3D não deve
+    // ser apresentada como se o próprio comando tivesse falhado.
+    try {
+      await refreshGeneratedWorld();
+    } catch(refreshError) {
+      log('aviso: comando executado; não foi possível actualizar o painel 3D: ' + refreshError.message, 'warn');
+    }
   } catch(error) {
-    log('terminal: ' + error.message, 'bad');
-    status.textContent = 'IA TERMINAL: ERRO';
+    const message = error.name === 'AbortError'
+      ? 'tempo de resposta excedido (20 s); verifica a ligação ao servidor e tenta novamente'
+      : error.message;
+    log('terminal: ' + message, 'bad');
+    status.textContent = 'TERMINAL: SEM RESPOSTA';
     status.style.color = 'var(--red)';
-  } finally { aiBusy = false; }
+  } finally {
+    clearTimeout(requestTimeout);
+    aiBusy = false;
+  }
 }
 
 function resizeCommandInput(){
