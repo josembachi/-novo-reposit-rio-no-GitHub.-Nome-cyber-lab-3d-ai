@@ -145,6 +145,9 @@ O GitHub Actions executa também `node --check` no JavaScript da interface. A ex
 
 - Cada comando é executado contra o mundo e o estado persistidos em SQLite; o histórico conserva até 200 comandos, respectivas saídas, códigos de saída e timestamps.
 - Os pedidos de terminal do mesmo mundo são serializados para impedir colisões entre comandos enviados quase ao mesmo tempo.
+- O contexto enviado à IA é limitado de forma estrutural: conteúdos longos, histórico e notas antigas são reduzidos sem cortar JSON a meio. O contexto assinala explicitamente quando partes do filesystem, histórico ou memória foram omitidas.
+- Uma resposta do World Builder que falhe a validação ou seja truncada recebe uma tentativa adicional de correcção antes de o servidor devolver erro.
+- A criação de mundos pode demorar até cerca de 260 segundos no navegador; os comandos do terminal têm um limite de espera de 70 segundos na interface e 60 segundos no pedido ao fornecedor de IA.
 - Uma excepção interna do interpretador é convertida numa mensagem de erro de terminal e o histórico é guardado, em vez de deixar o pedido sem resposta.
 - A interface distingue a execução do comando da actualização do painel 3D. Se o comando já foi executado e a actualização visual falhar, isso é apresentado como aviso separado.
 - A interface tem um limite de espera de 20 segundos e apresenta explicitamente o timeout, em vez de permanecer indefinidamente em «A PROCESSAR».
