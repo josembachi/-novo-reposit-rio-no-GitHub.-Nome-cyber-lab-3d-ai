@@ -155,7 +155,7 @@ def validate_world(spec: Any, require_operator_home: bool = False) -> dict[str, 
         if not isinstance(entry, dict):
             continue
         raw_path = str(entry.get("path", ""))
-        if (not raw_path.startswith("/") or "\\x00" in raw_path
+        if (not raw_path.startswith("/") or "\x00" in raw_path
                 or ".." in raw_path.split("/") or len(raw_path) > 240):
             raise ValueError("O filesystem contém um caminho absoluto inválido.")
         path = posixpath.normpath(raw_path)
