@@ -105,10 +105,15 @@ button.exec{
 .overlay{
   position:fixed;z-index:20;inset:0;
   background:radial-gradient(ellipse at center,rgba(14,42,58,.9),rgba(2,7,13,.97));
-  display:flex;align-items:center;justify-content:center;padding:18px
+  display:flex;align-items:flex-start;justify-content:center;padding:18px;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  touch-action:pan-y
 }
 .dialog{
-  width:min(590px,100%);background:#071522;border:1px solid #2b8398;border-radius:16px;
+  width:min(590px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;margin:auto;
+  background:#071522;border:1px solid #2b8398;border-radius:16px;
   padding:24px;box-shadow:0 0 80px rgba(0,217,255,.18)
 }
 .dialog h1{margin:0 0 6px;color:var(--cyan);letter-spacing:3px;font-size:clamp(24px,6vw,38px)}
