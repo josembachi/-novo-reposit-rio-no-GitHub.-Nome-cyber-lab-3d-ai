@@ -390,13 +390,27 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
         if name == "mount":
             return "/dev/virtualfs on / type virtualfs (rw,relatime)\nproc on /proc type proc (ro,nosuid,nodev)\nsysfs on /sys type sysfs (ro,nosuid,nodev)\ntmpfs on /tmp type tmpfs (rw,nosuid,nodev)\n", 0
         if name == "tree":
-            targets = [x for x in args if not x.startswith("-")]
+            targets = []
+            max_depth = 8
+            skip_next = False
+            for index, value in enumerate(args):
+                if skip_next:
+                    skip_next = False
+                    continue
+                if value == "-L":
+                    if index + 1 < len(args) and args[index + 1].isdigit():
+                        max_depth = max(0, min(int(args[index + 1]), 8))
+                    skip_next = True
+                    continue
+                if value.startswith("-"):
+                    continue
+                targets.append(value)
             root = _path(targets[-1], cwd, state) if targets else cwd
             if not _entry(world, root):
                 return "tree: '" + root + "': No such file or directory\n", 1
             rows = [root]
             def walk_tree(parent, prefix="", depth=0):
-                if depth >= 8:
+                if depth >= max_depth:
                     return
                 children = _children(world, parent)
                 names = sorted(children)
