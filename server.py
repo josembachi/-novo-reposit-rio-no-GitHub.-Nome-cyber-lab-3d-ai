@@ -57,6 +57,9 @@ Regras obrigatórias:
 - Usa apenas endereços de documentação ou redes privadas; nunca alvos públicos reais.
 - Cada serviço tem uma porta válida e estado open, closed ou filtered.
 - Cria pelo menos uma máquina, uma rede, um utilizador operator e o directório /.
+- Cria exactamente quatro serviços no total, distribuídos pelas máquinas, com portas únicas. O renderer 3D tem quatro compartimentos de serviço.
+- Cria quatro salas, cada uma com id, name, port correspondente a um dos quatro serviços e unlocked=false, excepto quando a missão exigir acesso inicial.
+- Cada serviço e sala deve ter descrição e pistas coerentes no sistema de ficheiros. As flags e credenciais só podem existir no conteúdo real de ficheiros virtuais.
 - O sistema de ficheiros deve conter directórios-pai para os caminhos criados.
 - Mantém coerência entre serviços, processos, utilizadores, ficheiros e missão.
 - Não marques como descoberto pelo jogador algo que ele ainda não investigou.
