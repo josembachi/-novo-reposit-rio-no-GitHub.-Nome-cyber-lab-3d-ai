@@ -301,44 +301,70 @@ def call_mission_help(world_id, last_command="", last_error=""):
     }
 
 def call_world_builder(preferences):
+    """Gera um mundo e tenta corrigir uma resposta inválida antes de falhar."""
     if not API_KEY:
         raise RuntimeError("AI_API_KEY não está configurada. O World Builder precisa de uma API de IA.")
-    payload = {
-        "model": MODEL,
-        "temperature": 0.45,
-        "max_tokens": 5000,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": WORLD_BUILDER_PROMPT},
-            {"role": "user", "content": json.dumps(preferences, ensure_ascii=False)[:12000]}
-        ]
-    }
-    request = urllib.request.Request(
-        BASE_URL + "/chat/completions",
-        data=json_bytes(payload),
-        headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
-        method="POST"
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=90) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:700]
-        raise RuntimeError("World Builder HTTP " + str(exc.code) + ": " + detail)
-    except urllib.error.URLError as exc:
-        raise RuntimeError("Não foi possível contactar o fornecedor de IA: " + str(exc.reason))
-    content = result.get("choices", [{}])[0].get("message", {}).get("content", "")
-    if isinstance(content, list):
-        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("O World Builder devolveu uma resposta vazia.")
-    content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.I)
-    try:
-        world = validate_world(json.loads(content))
-        world["world_id"] = "LAB-" + uuid.uuid4().hex[:8].upper()
-        return world
-    except (json.JSONDecodeError, ValueError, TypeError) as exc:
-        raise RuntimeError("O mundo gerado pela IA não passou a validação: " + str(exc))
+
+    messages = [
+        {"role": "system", "content": WORLD_BUILDER_PROMPT},
+        {"role": "user", "content": json.dumps(preferences, ensure_ascii=False)[:12000]}
+    ]
+    last_error = "Resposta inválida."
+    for attempt in range(2):
+        payload = {
+            "model": MODEL,
+            "temperature": 0.35 if attempt else 0.45,
+            "max_tokens": 6000,
+            "response_format": {"type": "json_object"},
+            "messages": messages
+        }
+        request = urllib.request.Request(
+            BASE_URL + "/chat/completions",
+            data=json_bytes(payload),
+            headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
+            method="POST"
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:700]
+            raise RuntimeError("World Builder HTTP " + str(exc.code) + ": " + detail)
+        except urllib.error.URLError as exc:
+            raise RuntimeError("Não foi possível contactar o fornecedor de IA: " + str(exc.reason))
+
+        choices = result.get("choices") if isinstance(result, dict) else None
+        choice = choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else {}
+        message = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+        content = message.get("content", "")
+        if isinstance(content, list):
+            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        if not isinstance(content, str) or not content.strip():
+            last_error = "O World Builder devolveu uma resposta vazia."
+        elif choice.get("finish_reason") == "length":
+            last_error = "A resposta do World Builder foi truncada por limite de tokens."
+        else:
+            content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.I)
+            try:
+                world = validate_world(json.loads(content), require_operator_home=True)
+                world["world_id"] = "LAB-" + uuid.uuid4().hex[:8].upper()
+                return world
+            except (json.JSONDecodeError, ValueError, TypeError) as exc:
+                last_error = str(exc)
+
+        if attempt == 0:
+            messages.extend([
+                {"role": "assistant", "content": content if isinstance(content, str) else ""},
+                {"role": "user", "content": (
+                    "A tua resposta anterior foi rejeitada pelo validador: " + last_error + "\n"
+                    "Corrige o objecto JSON completo. Não removas a rede, os quatro serviços, "
+                    "as salas, a missão ou o sistema de ficheiros. O filesystem tem de incluir "
+                    "a raiz '/', todos os directórios-pai e a home de operator como directórios. "
+                    "Devolve apenas um JSON completo e válido, sem Markdown."
+                )}
+            ])
+
+    raise RuntimeError("O mundo gerado pela IA não passou a validação após duas tentativas: " + last_error)
 
 
 
