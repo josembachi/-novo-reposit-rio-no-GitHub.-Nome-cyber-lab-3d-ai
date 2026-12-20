@@ -8,7 +8,7 @@ from typing import Any
 
 ALLOWED_OPERATIONS = {
     "create_directory", "create_file", "write_file", "delete_path",
-    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery"
+    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service"
 }
 
 
@@ -176,6 +176,36 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 discovered = state.setdefault("discovered", [])
                 if port not in discovered:
                     discovered.append(port)
+            if kind == "unlock_service":
+                port = int(op.get("port", 0))
+                code = str(op.get("code", "")).strip()
+                if not code or len(code) > 120:
+                    raise ValueError("Código de acesso inválido.")
+                accessible_match = False
+                for entry in world.get("filesystem", []):
+                    if entry.get("type") != "file" or code not in str(entry.get("content", "")):
+                        continue
+                    mode = str(entry.get("mode", "0000"))
+                    readable = current_user == "root" or entry.get("owner") == current_user or (
+                        len(mode) >= 3 and mode[-1].isdigit() and (int(mode[-1]) & 4) != 0
+                    )
+                    if readable:
+                        accessible_match = True
+                        break
+                if not accessible_match:
+                    raise ValueError("Código inválido ou não encontrado num ficheiro legível.")
+                target_service = None
+                for machine in world.get("network", {}).get("machines", []):
+                    for service in machine.get("services", []):
+                        if int(service.get("port", -1)) == port:
+                            target_service = service
+                            break
+                if target_service is None:
+                    raise ValueError(f"Serviço na porta {port} não existe neste mundo.")
+                target_service["state"] = "open"
+                room = next((r for r in world.get("rooms", []) if int(r.get("port", -1)) == port), None)
+                if room is not None:
+                    room["unlocked"] = True
         except (ValueError, TypeError) as exc:
             errors.append(str(exc))
 
