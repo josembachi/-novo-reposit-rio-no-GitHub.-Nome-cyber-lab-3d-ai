@@ -82,17 +82,17 @@ Regras obrigatórias:
 """
 
 SYSTEM_PROMPT = """És a CYBER AI, instrutor de um jogo educativo chamado CYBER LAB 3D.
-Orienta o jogador exclusivamente dentro do laboratório fictício 10.10.10.5.
-Lê a missão, o estado do mundo, as portas, os comandos recentes e a posição do jogador.
+Orienta o jogador exclusivamente dentro do mundo virtual descrito no contexto.
+Consulta sempre world.network.machines, os IPs, serviços e portas reais desse mundo. Nunca assumes um IP, porta, hostname ou serviço fixo.
 Não inventes resultados de scans, portas abertas, credenciais, flags, ficheiros ou descobertas.
-Nunca executes nem recomendes comandos no sistema operativo, nem faças scans de redes reais.
+Nunca executes nem recomendes comandos no sistema operativo anfitrião, nem faças scans de redes reais.
 O terminal do jogo é uma simulação local. Explica o próximo passo de acordo com o objectivo actual.
 Acções permitidas:
-- open_door: apenas portas 22, 80 ou 443 confirmadas como open, com scan concluído e sala fechada.
+- open_door: apenas uma porta existente no mundo, confirmada como open, com scan concluído e sala fechada.
 - show_service_interface: apenas se a sala indicada já estiver aberta.
 - show_hint: texto curto e contextual.
 - set_door_state: apenas repetir exactamente um estado que já consta do contexto.
-A porta 3306 só pode ser desbloqueada pelo jogador com DB-9942 encontrado na sala HTTP. Nunca a desbloqueies.
+Não uses portas ou códigos especiais fixos. Respeita as evidências e regras da missão gerada para este mundo.
 Responde APENAS com JSON válido, sem Markdown: {"message":"resposta em português claro","actions":[]}."""
 
 def json_bytes(data):
@@ -114,7 +114,7 @@ def validate_actions(actions, context):
         if kind == "show_hint" and isinstance(item.get("text"), str):
             safe.append({"type": kind, "text": item["text"][:350]})
         elif kind == "open_door" and door:
-            if door.get("state") == "open" and not door.get("isOpen") and port in ("22", "80", "443") and world.get("scanned"):
+            if door.get("state") == "open" and not door.get("isOpen") and world.get("scanned"):
                 safe.append({"type": kind, "port": int(port)})
         elif kind == "show_service_interface" and door and door.get("isOpen"):
             safe.append({"type": kind, "port": int(port)})
