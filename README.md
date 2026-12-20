@@ -129,3 +129,15 @@ python -m unittest discover -s tests -v
 ```
 
 O GitHub Actions executa também `node --check` no JavaScript da interface. A experiência 3D deve ainda ser testada manualmente num navegador de computador e telemóvel.
+
+
+## Continuidade do terminal e fiabilidade dos pedidos
+
+- Cada comando é executado contra o mundo e o estado persistidos em SQLite; o histórico conserva até 200 comandos, respectivas saídas, códigos de saída e timestamps.
+- Os pedidos de terminal do mesmo mundo são serializados para impedir colisões entre comandos enviados quase ao mesmo tempo.
+- Uma excepção interna do interpretador é convertida numa mensagem de erro de terminal e o histórico é guardado, em vez de deixar o pedido sem resposta.
+- A interface distingue a execução do comando da actualização do painel 3D. Se o comando já foi executado e a actualização visual falhar, isso é apresentado como aviso separado.
+- A interface tem um limite de espera de 20 segundos e apresenta explicitamente o timeout, em vez de permanecer indefinidamente em «A PROCESSAR».
+- Comandos POSIX que terminam normalmente sem stdout (por exemplo, `mkdir`, `touch` e `cd`) mostram uma confirmação visual discreta com o código de saída.
+
+**Limitação importante:** esta versão continua a usar um interpretador Linux virtual, não um kernel Linux completo nem uma distribuição Kali/Ubuntu integral. Comandos que ainda não estejam implementados não passam magicamente a existir; devolvem o erro normal de comando não encontrado. A execução de qualquer ferramenta nova deve ser adicionada ao ambiente virtual e coberta por testes, sem executar comandos no Android ou no sistema anfitrião.
