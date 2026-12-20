@@ -858,8 +858,27 @@ function updateGeneratedMissionHUD(record) {
   const discovered = Array.isArray(state.discovered) ? state.discovered : [];
   const unlocked = (world.rooms || []).filter(room => room.unlocked).length;
   document.querySelector('#missionTitle').textContent = world.mission?.title || world.name || 'MISSÃO';
-  document.querySelector('#missionDesc').textContent = world.mission?.objective || world.description || 'Explora o mundo virtual.';
-  document.querySelector('#objective').textContent = 'Máquinas: ' + (world.network?.machines?.length || 0) + ' · Serviços: ' + services.length + ' · Salas abertas: ' + unlocked;
+  const mission=world.mission||{};
+  const briefing=mission.briefing||{};
+  const targetLines=(world.network?.machines||[]).map(machine=>'• '+machine.hostname+' | IP: '+machine.ip);
+  const subnetLines=(world.network?.subnets||[]).map(subnet=>'• '+subnet);
+  const taskLines=(briefing.tasks||[]).map((task,index)=>(index+1)+'. '+task);
+  const missionBrief=[
+    mission.objective||world.description||'Explora o mundo virtual.',
+    '',
+    'ALVOS AUTORIZADOS:',
+    ...(targetLines.length?targetLines:['• Sem máquinas configuradas']),
+    '',
+    'REDE / ÂMBITO:',
+    ...(subnetLines.length?subnetLines:['• Sem sub-rede definida']),
+    '',
+    'PONTO DE PARTIDA: '+(briefing.starting_point||'Terminal Kali do laboratório virtual.'),
+    '',
+    'TAREFAS:',
+    ...(taskLines.length?taskLines:['1. Identificar os serviços do alvo.'])
+  ].join('\n');
+  document.querySelector('#missionDesc').textContent = missionBrief;
+  document.querySelector('#objective').textContent = 'Alvo inicial: '+(briefing.primary_target_ip||world.network?.machines?.[0]?.ip||'não definido')+' · Máquinas: '+(world.network?.machines?.length||0)+' · Serviços: '+services.length+' · Salas abertas: '+unlocked;
   document.querySelector('#xpText').textContent = 'MUNDO ' + String(world.difficulty || '').toUpperCase();
   document.querySelector('#flagsHud').textContent = 'DESCOBERTAS: ' + discovered.length + '/' + services.length;
   const progress = services.length ? Math.min(100, Math.round((discovered.length / services.length) * 70 + (unlocked / Math.max(1,roomsCount(world))) * 30)) : 0;
