@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shlex
 import time
 import uuid
 import urllib.error
@@ -11,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from world_engine import WorldStore, default_world, validate_world, DEFAULT_WORLD_ID
 from terminal_engine import apply_operations
-from virtual_shell import execute_virtual_command
+from virtual_shell import execute_virtual_command, INSTALLED_COMMANDS
 
 ROOT = Path(__file__).resolve().parent
 
@@ -199,6 +200,8 @@ Analisa a missão, o mundo, o estado persistente, o histórico de comandos e o �
 Explica por que razão o jogador pode estar bloqueado e dá uma pista gradual, concreta e segura.
 Não executes comandos, não alteres o mundo, não reveles credenciais/flags ainda não descobertas e não completes a missão pelo jogador.
 Se houver um erro de sintaxe ou comando, explica-o e mostra um exemplo corrigido adequado ao contexto.
+IMPORTANTE: só podes sugerir comandos existentes nesta lista do terminal virtual: pwd, whoami, id, hostname, uname, echo, printf, true, false, clear, ls, cat, touch, mkdir, rm, rmdir, cd, chmod, head, tail, wc, grep, find, stat, file, ps, ip, ifconfig, ping, nmap, ss, netstat, history, which, help, env, date, df, du, sleep, sudo, man, open, unlock.
+Não sugiras ferramentas externas como curl, wget, nc, traceroute, dig, nano ou vim, porque ainda não estão implementadas. Sugere um comando simples, executável e coerente com o estado real do mundo. Se não houver comando adequado, deixa suggested_command vazio.
 Responde em português de Portugal, de forma curta e didáctica. Devolve JSON: {"help":"explicação","hint":"uma pista opcional","suggested_command":"comando opcional"}.
 """
 
@@ -246,10 +249,20 @@ def call_mission_help(world_id, last_command="", last_error=""):
         answer = json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", str(content).strip(), flags=re.I))
     except (json.JSONDecodeError, TypeError):
         raise RuntimeError("O módulo HELP devolveu uma resposta inválida.")
+    suggested = str(answer.get("suggested_command", "")).strip()[:180]
+    if suggested:
+        segments = re.split(r"\\s*(?:\\|\\||&&|[;|])\\s*", suggested)
+        names = [re.match(r"^([A-Za-z0-9_.-]+)", part.strip()) for part in segments if part.strip()]
+        if not names or any(match is None or match.group(1) not in INSTALLED_COMMANDS for match in names):
+            suggested = ""
+    help_text = str(answer.get("help", "Não foi possível determinar o bloqueio."))[:1800]
+    hint_text = str(answer.get("hint", ""))[:700]
+    if str(answer.get("suggested_command", "")).strip() and not suggested:
+        hint_text = (hint_text + " A sugestão automática foi ocultada porque continha um comando que este terminal ainda não implementa. Usa help para consultar os comandos disponíveis.").strip()[:700]
     return {
-        "help": str(answer.get("help", "Não foi possível determinar o bloqueio."))[:1800],
-        "hint": str(answer.get("hint", ""))[:700],
-        "suggested_command": str(answer.get("suggested_command", ""))[:180]
+        "help": help_text,
+        "hint": hint_text,
+        "suggested_command": suggested
     }
 
 def call_world_builder(preferences):
