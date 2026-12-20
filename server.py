@@ -300,100 +300,32 @@ def call_virtual_terminal(command, world_id):
         raise RuntimeError("Mundo virtual não encontrado.")
     world = record["world"]
     state = record["state"]
-    # O interpretador determinístico tem prioridade: a IA não pode inventar
-    # regras de sintaxe, ignorar maiúsculas/minúsculas ou falsificar resultados.
-    before = json.dumps({"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")}, ensure_ascii=False, sort_keys=True)
-    result = execute_virtual_command(command, world, state)
-    if result.get("handled"):
-        after = json.dumps({"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")}, ensure_ascii=False, sort_keys=True)
-        if before != after:
-            state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
-        history = state.setdefault("history", [])
-        history.append({"command": command[:500], "exit_code": int(result.get("exit_code", 1)), "timestamp": int(time.time())})
-        state["history"] = history[-100:]
-        updated = WORLD_STORE.save(world, state)
-        return {
-            "ok": True,
-            "world_id": world_id,
-            "terminal_output": str(result.get("terminal_output", ""))[:12000],
-            "exit_code": max(0, min(int(result.get("exit_code", 1)), 255)),
-            "current_directory": updated["state"].get("current_directory", "/"),
-            "current_user": updated["state"].get("current_user", "operator"),
-            "revision": updated["state"].get("filesystem_revision", 0)
-        }
-    if not API_KEY:
-        raise RuntimeError("AI_API_KEY não está configurada.")
-    # Não enviar conteúdos protegidos ao modelo quando o jogador não tem acesso.
-    world_for_ai = json.loads(json.dumps(world))
-    active_user = str(state.get("current_user", "operator"))
-    if active_user != "root":
-        for entry in world_for_ai.get("filesystem", []):
-            path = str(entry.get("path", ""))
-            mode = str(entry.get("mode", "0000"))
-            other_read = len(mode) >= 3 and mode[-1].isdigit() and (int(mode[-1]) & 4) != 0
-            if path == "/root" or path.startswith("/root/") or (entry.get("type") == "file" and entry.get("owner") != active_user and not other_read):
-                entry["content"] = "[CONTEÚDO PROTEGIDO: PERMISSÃO INSUFICIENTE]"
-    payload_context = {
-        "world": world_for_ai,
-        "state": state,
-        "command": command[:500]
-    }
-    payload = {
-        "model": MODEL,
-        "temperature": 0.1,
-        "max_tokens": 1400,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": VIRTUAL_TERMINAL_PROMPT},
-            {"role": "user", "content": json.dumps(payload_context, ensure_ascii=False)[:24000]}
-        ]
-    }
-    request = urllib.request.Request(
-        BASE_URL + "/chat/completions",
-        data=json_bytes(payload),
-        headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
-        method="POST"
+    # A shell determinística valida sintaxe, casing, permissões e estado.
+    # A IA não pode sobrepor erros ou inventar resultados de comandos Linux.
+    before = json.dumps(
+        {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")},
+        ensure_ascii=False, sort_keys=True
     )
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:700]
-        raise RuntimeError("Terminal IA HTTP " + str(exc.code) + ": " + detail)
-    except urllib.error.URLError as exc:
-        raise RuntimeError("Não foi possível contactar o fornecedor de IA: " + str(exc.reason))
-    content = result.get("choices", [{}])[0].get("message", {}).get("content", "")
-    if isinstance(content, list):
-        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
-    if not isinstance(content, str) or not content.strip():
-        raise RuntimeError("O terminal IA devolveu uma resposta vazia.")
-    content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.I)
-    try:
-        answer = json.loads(content)
-    except json.JSONDecodeError:
-        raise RuntimeError("A resposta do terminal IA não é JSON válido.")
-    output = answer.get("terminal_output", "")
-    if not isinstance(output, str):
-        output = "bash: erro: resposta inválida do terminal virtual"
-    state, errors = apply_operations(world, state, answer.get("operations", []))
-    try:
-        model_exit_code = int(answer.get("exit_code", 0))
-    except (TypeError, ValueError):
-        model_exit_code = 1
-    model_exit_code = max(0, min(model_exit_code, 255))
+    result = execute_virtual_command(command, world, state)
+    after = json.dumps(
+        {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")},
+        ensure_ascii=False, sort_keys=True
+    )
+    if before != after:
+        state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
     history = state.setdefault("history", [])
-    history.append({"command": command[:500], "exit_code": model_exit_code, "timestamp": int(time.time())})
+    history.append({
+        "command": command[:500],
+        "exit_code": max(0, min(int(result.get("exit_code", 1)), 255)),
+        "timestamp": int(time.time())
+    })
     state["history"] = history[-100:]
     updated = WORLD_STORE.save(world, state)
-    exit_code = model_exit_code
-    if errors:
-        output = output.rstrip() + "\n" + "\n".join("ERROR: " + e for e in errors)
-        exit_code = 1
     return {
         "ok": True,
         "world_id": world_id,
-        "terminal_output": output[:6000],
-        "exit_code": exit_code,
+        "terminal_output": str(result.get("terminal_output", ""))[:12000],
+        "exit_code": max(0, min(int(result.get("exit_code", 1)), 255)),
         "current_directory": updated["state"].get("current_directory", "/"),
         "current_user": updated["state"].get("current_user", "operator"),
         "revision": updated["state"].get("filesystem_revision", 0)
