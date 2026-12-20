@@ -9,7 +9,7 @@ from typing import Any
 
 ALLOWED_OPERATIONS = {
     "create_directory", "create_file", "write_file", "delete_path",
-    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service"
+    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service", "set_processes", "create_user", "set_hostname"
 }
 
 
@@ -36,21 +36,32 @@ def _require_parent(filesystem: list[dict[str, Any]], path: str):
         raise ValueError(f"O directório pai '{parent}' não existe.")
 
 
-def _can_write(path: str, user: str) -> bool:
+def _permission_bits(entry: dict[str, Any], user: str, world: dict[str, Any]) -> int:
     if user == "root":
-        return True
-    return path == "/tmp" or path.startswith("/tmp/") or path == "/home/operator" or path.startswith("/home/operator/")
+        return 7
+    try:
+        mode = int(str(entry.get("mode", "0000")), 8)
+    except ValueError:
+        return 0
+    account = next((u for u in world.get("users", []) if u.get("username") == user), {})
+    groups = set(account.get("groups", []))
+    if entry.get("owner") == user:
+        return (mode >> 6) & 7
+    if entry.get("group") in groups:
+        return (mode >> 3) & 7
+    return mode & 7
 
 
-def _can_enter(entry: dict[str, Any], user: str) -> bool:
+def _can_write(world: dict[str, Any], path: str, user: str, existing=None) -> bool:
     if user == "root":
         return True
-    mode = str(entry.get("mode", "0000"))
-    if len(mode) < 3 or not mode[-1].isdigit():
-        return False
-    if entry.get("owner") == user and len(mode) >= 3 and mode[-3].isdigit():
-        return (int(mode[-3]) & 1) != 0
-    return (int(mode[-1]) & 1) != 0
+    target = existing or _find_entry(world.get("filesystem", []), posixpath.dirname(path) or "/")
+    bits = _permission_bits(target, user, world) if target else 0
+    return bool(bits & 2) and (existing is not None or bool(bits & 1))
+
+
+def _can_enter(entry: dict[str, Any], user: str, world: dict[str, Any]) -> bool:
+    return bool(_permission_bits(entry, user, world) & 1)
 
 
 def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: Any):
@@ -62,7 +73,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
     cwd = str(state.get("current_directory", "/home/operator"))
     errors = []
 
-    for op in operations[:12]:
+    for op in operations[:100]:
         if not isinstance(op, dict):
             errors.append("Operação ignorada: formato inválido.")
             continue
@@ -78,7 +89,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 if kind == "change_directory":
                     if not existing or existing.get("type") != "directory":
                         raise ValueError(f"cd: '{path}': directório inexistente.")
-                    if not _can_enter(existing, current_user):
+                    if not _can_enter(existing, current_user, world):
                         raise ValueError(f"cd: '{path}': permissão negada.")
                     state["current_directory"] = path
                     cwd = path
@@ -87,7 +98,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 if kind == "create_directory":
                     if existing:
                         raise ValueError(f"mkdir: '{path}': já existe.")
-                    if not _can_write(path, current_user):
+                    if not _can_write(world, path, current_user):
                         raise ValueError("Permissão negada.")
                     _require_parent(filesystem, path)
                     filesystem.append({"path": path, "type": "directory", "owner": current_user, "group": current_user, "mode": "0755", "content": ""})
@@ -132,6 +143,34 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     existing["mode"] = mode
                     continue
 
+            if kind == "set_processes":
+                processes = op.get("processes", [])
+                if not isinstance(processes, list) or len(processes) > 256:
+                    raise ValueError("Lista de processos inválida.")
+                world["processes"] = [
+                    {"pid": int(p.get("pid", i + 100)), "user": str(p.get("user", "root"))[:64],
+                     "name": str(p.get("name", "process"))[:80], "state": str(p.get("state", "running"))[:24]}
+                    for i, p in enumerate(processes) if isinstance(p, dict)
+                ]
+            if kind == "create_user":
+                username = str(op.get("username", ""))
+                if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", username):
+                    raise ValueError("Nome de utilizador inválido.")
+                if current_user != "root":
+                    raise ValueError("É necessário root para criar utilizadores.")
+                users = world.setdefault("users", [])
+                if any(u.get("username") == username for u in users):
+                    raise ValueError(f"useradd: utilizador '{username}' já existe.")
+                users.append({"username": username, "groups": [str(g)[:64] for g in op.get("groups", ["users"])[:16]],
+                              "home": str(op.get("home") or "/home/" + username)[:240],
+                              "shell": str(op.get("shell") or "/bin/bash")[:80]})
+            if kind == "set_hostname":
+                hostname = str(op.get("hostname", ""))
+                if current_user != "root":
+                    raise ValueError("É necessário root para alterar o hostname.")
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,62}", hostname):
+                    raise ValueError("Hostname inválido.")
+                world["hostname"] = hostname
             if kind == "set_service_state":
                 if current_user != "root":
                     raise ValueError("É necessário root para alterar serviços.")
@@ -213,7 +252,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
         except (ValueError, TypeError) as exc:
             errors.append(str(exc))
 
-    successful_operations = max(0, min(len(operations), 12) - len(errors))
+    successful_operations = max(0, min(len(operations), 100) - len(errors))
     if successful_operations:
         state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + successful_operations
     return state, errors
