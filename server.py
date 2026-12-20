@@ -213,7 +213,9 @@ def call_world_builder(preferences):
         raise RuntimeError("O World Builder devolveu uma resposta vazia.")
     content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.I)
     try:
-        return validate_world(json.loads(content))
+        world = validate_world(json.loads(content))
+        world["world_id"] = "LAB-" + uuid.uuid4().hex[:8].upper()
+        return world
     except (json.JSONDecodeError, ValueError, TypeError) as exc:
         raise RuntimeError("O mundo gerado pela IA não passou a validação: " + str(exc))
 
