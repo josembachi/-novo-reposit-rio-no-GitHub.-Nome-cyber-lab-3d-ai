@@ -157,6 +157,40 @@ button.exec{
   .dpad{bottom:206px}
   .mobile-inspect{bottom:206px}
 }
+
+/* Controlos adaptativos */
+#mobileControls{z-index:9}
+#mobileControls .dpad button{user-select:none;-webkit-user-select:none}
+#mobileControls .mobile-inspect{min-height:46px}
+@media (hover:hover) and (pointer:fine) and (min-width:761px){
+  #mobileControls{display:none!important}
+  .hint{bottom:210px}
+  .terminal{height:196px}
+}
+@media (hover:none) and (pointer:coarse), (max-width:760px){
+  html,body{overscroll-behavior:none}
+  #mobileControls{display:block}
+  .dpad{left:14px;bottom:218px;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:4px}
+  .dpad button{width:52px;height:52px;font-size:19px;border-radius:14px;background:rgba(8,34,50,.92)}
+  .mobile-inspect{right:14px;bottom:218px;height:48px;padding:0 12px}
+  .terminal{left:8px;right:8px;bottom:8px;height:190px}
+  .terminal.collapsed{height:36px}
+  #command{font-size:16px}
+  button.exec{min-height:36px}
+  .mission{max-width:58vw}
+  .top{gap:5px}
+  .top-actions{flex-wrap:wrap;justify-content:flex-end}
+}
+@media (max-width:390px){
+  .brand{font-size:10px;letter-spacing:1px}
+  .brand small{font-size:7px}
+  .status,.ai-status{font-size:8px;padding:5px 6px}
+  .mission{width:58vw;top:68px;font-size:10px}
+  .dpad{bottom:214px;grid-template-columns:46px 46px 46px;grid-template-rows:46px 46px}
+  .dpad button{width:46px;height:46px}
+  .mobile-inspect{bottom:214px;font-size:9px}
+}
+
 </style>
 </head>
 <body>
@@ -870,51 +904,73 @@ document.querySelector('#termToggle').onclick = () => {
   document.querySelector('#termToggle').textContent = collapsed ? 'EXPANDIR' : 'MINIMIZAR';
 };
 
-// ===== CONTROLOS DESKTOP & MOBILE =====
-const isTouchDevice = matchMedia('(pointer: coarse)').matches || innerWidth <= 700;
-if(isTouchDevice){
-  document.querySelector('#mobileControls').style.display = 'block';
-  document.querySelectorAll('.dpad button').forEach(btn => {
-    const dir = btn.dataset.dir;
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); mobileMove[dir] = true; });
-    btn.addEventListener('pointerup', () => { mobileMove[dir] = false; });
-    btn.addEventListener('pointerleave', () => { mobileMove[dir] = false; });
-  });
-  document.querySelector('#mobileInspectBtn').onclick = () => { if(nearTarget) showPanel(nearTarget); };
-
-  let lastTouch = null;
-  renderer.domElement.addEventListener('pointerdown', e => {
-    if(e.pointerType === 'touch') lastTouch = { x: e.clientX, y: e.clientY };
-  });
-  renderer.domElement.addEventListener('pointermove', e => {
-    if(!lastTouch || e.pointerType !== 'touch') return;
-    yaw -= (e.clientX - lastTouch.x) * 0.006;
-    pitch = THREE.MathUtils.clamp(pitch - (e.clientY - lastTouch.y) * 0.005, -1.2, 1.2);
-    lastTouch = { x: e.clientX, y: e.clientY };
-  });
-  renderer.domElement.addEventListener('pointerup', () => { lastTouch = null; });
+// ===== CONTROLADORES DESKTOP & MOBILE =====
+let isTouchDevice = false;
+const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+function configureInputMode(){
+  const compactViewport = window.innerWidth <= 900;
+  const touchCapable = coarsePointerQuery.matches || (navigator.maxTouchPoints > 0 && compactViewport);
+  isTouchDevice = !!(touchCapable && compactViewport);
+  document.querySelector('#mobileControls').style.display = isTouchDevice ? 'block' : 'none';
+  document.querySelector('#hint').textContent = isTouchDevice
+    ? 'Arrasta no cenário para olhar · usa as setas para mover'
+    : 'WASD / setas: mover · rato: olhar · E: inspeccionar';
 }
+configureInputMode();
+window.addEventListener('resize', configureInputMode);
+coarsePointerQuery.addEventListener?.('change', configureInputMode);
 
-document.querySelector('#start').onclick = async () => {
-  const button = document.querySelector('#start');
-  const status = document.querySelector('#worldCreateStatus');
-  button.disabled = true;
-  button.textContent = 'A IA ESTÁ A CONSTRUIR O MUNDO…';
-  status.textContent = 'A gerar máquinas, serviços, salas, ficheiros, pistas e missão. Isto pode demorar alguns segundos.';
-  status.style.color = 'var(--amber)';
-  try {
-    const savedWorldId = document.querySelector('#savedWorlds').value;
-    let response, data;
-    if(savedWorldId) {
-      status.textContent = 'A carregar o mundo guardado e o seu estado persistente…';
-      response = await fetch('/api/world?world_id=' + encodeURIComponent(savedWorldId));
-      data = await response.json();
-      if(!response.ok) throw new Error(data.error || 'Não foi possível carregar o mundo guardado.');
-    } else {
-      response = await fetch('/api/world/create', {
-        method: 'POST',
-        headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({preferences:{
+document.querySelectorAll('.dpad button').forEach(btn => {
+  const dir=btn.dataset.dir;
+  const press=e=>{e.preventDefault();mobileMove[dir]=true;btn.setPointerCapture?.(e.pointerId);};
+  const release=e=>{if(e)e.preventDefault();mobileMove[dir]=false;};
+  btn.addEventListener('pointerdown',press);
+  btn.addEventListener('pointerup',release);
+  btn.addEventListener('pointercancel',release);
+  btn.addEventListener('lostpointercapture',release);
+});
+document.querySelector('#mobileInspectBtn').addEventListener('click',()=>{if(nearTarget)showPanel(nearTarget);});
+
+let lastTouch=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return;
+  lastTouch={x:e.clientX,y:e.clientY,id:e.pointerId};
+  renderer.domElement.setPointerCapture?.(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!lastTouch||e.pointerType!=='touch'||e.pointerId!==lastTouch.id)return;
+  const dx=e.clientX-lastTouch.x,dy=e.clientY-lastTouch.y;
+  yaw-=dx*.0065;
+  pitch=THREE.MathUtils.clamp(pitch-dy*.006,-1.15,1.15);
+  lastTouch={x:e.clientX,y:e.clientY,id:e.pointerId};
+});
+const stopLook=e=>{if(!lastTouch||(e&&e.pointerId!==lastTouch.id))return;lastTouch=null;};
+renderer.domElement.addEventListener('pointerup',stopLook);
+renderer.domElement.addEventListener('pointercancel',stopLook);
+renderer.domElement.addEventListener('lostpointercapture',stopLook);
+
+document.querySelector('#start').addEventListener('click',async event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  const button=document.querySelector('#start');
+  const status=document.querySelector('#worldCreateStatus');
+  if(button.disabled)return;
+  button.disabled=true;
+  button.textContent='A IA ESTÁ A CONSTRUIR O MUNDO…';
+  status.textContent='A preparar a ligação e a carregar o mundo virtual. Mantém esta janela aberta.';
+  status.style.color='var(--amber)';
+  try{
+    const savedWorldId=document.querySelector('#savedWorlds').value;
+    let response,data;
+    if(savedWorldId){
+      status.textContent='A carregar o mundo guardado e o seu estado persistente…';
+      response=await fetch('/api/world?world_id='+encodeURIComponent(savedWorldId),{cache:'no-store'});
+      data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Não foi possível carregar o mundo guardado.');
+    }else{
+      response=await fetch('/api/world/create',{
+        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+        body:JSON.stringify({preferences:{
           difficulty:document.querySelector('#worldDifficulty').value,
           environment:document.querySelector('#worldEnvironment').value,
           mission:document.querySelector('#worldMission').value.trim(),
@@ -922,30 +978,30 @@ document.querySelector('#start').onclick = async () => {
           renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
         }})
       });
-      data = await response.json();
-      if(!response.ok) throw new Error(data.error || 'Não foi possível criar o mundo.');
+      data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Não foi possível criar o mundo.');
     }
-    activeWorldId = data.world?.world_id;
-    if(!activeWorldId) throw new Error('A IA não devolveu um identificador de mundo.');
-    activeWorldRecord = data;
+    activeWorldId=data.world?.world_id;
+    if(!activeWorldId)throw new Error('A IA não devolveu um identificador de mundo.');
+    activeWorldRecord=data;
     syncGeneratedWorld(data);
-    document.querySelector('#status').textContent = '● MUNDO VIRTUAL ONLINE';
-    document.querySelector('#aiStatus').textContent = 'IA TERMINAL: ONLINE';
-    document.querySelector('#welcome').style.display = 'none';
-    if(!isTouchDevice) renderer.domElement.requestPointerLock?.();
-    log('CYBER LAB: mundo virtual criado pela IA.', 'good');
-    log('Mundo: ' + data.world.name + ' · ' + data.world.difficulty, 'cyan');
-    log(data.world.description || 'A missão foi carregada.', 'dim');
-    log('A IA é agora o terminal. Os comandos são interpretados contra este mundo persistente.', 'good');
+    document.querySelector('#status').textContent='● MUNDO VIRTUAL ONLINE';
+    document.querySelector('#aiStatus').textContent='IA TERMINAL: ONLINE';
+    document.querySelector('#welcome').style.display='none';
+    status.textContent=isTouchDevice?'Mundo carregado. Usa as setas para andar e arrasta no cenário para olhar.':'Mundo carregado. Clica no cenário para activar o rato e usa WASD.';
+    status.style.color='var(--green)';
+    log('CYBER LAB: mundo virtual criado pela IA.','good');
+    log('Mundo: '+data.world.name+' · '+data.world.difficulty,'cyan');
+    log(data.world.description||'A missão foi carregada.','dim');
+    log('A IA é agora o terminal. Os comandos são interpretados contra este mundo persistente.','good');
     sfx.ok();
-  } catch (error) {
-    status.textContent = 'Falha ao criar o mundo: ' + error.message;
-    status.style.color = 'var(--red)';
-    button.disabled = false;
-    button.textContent = 'TENTAR NOVAMENTE';
+  }catch(error){
+    status.textContent='Falha ao iniciar: '+error.message;
+    status.style.color='var(--red)';
+    button.disabled=false;
+    button.textContent='TENTAR NOVAMENTE';
   }
-};
-
+});
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
 });
