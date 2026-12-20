@@ -148,6 +148,20 @@ class WorldEngineTests(unittest.TestCase):
 
 
 
+
+    def test_world_rejects_public_target_addresses(self):
+        world = default_world()
+        world["network"]["machines"][0]["ip"] = "8.8.8.8"
+        with self.assertRaisesRegex(ValueError, "faixa privada/de documentação"):
+            validate_world(world)
+
+    def test_world_rejects_machine_outside_declared_subnet(self):
+        world = default_world()
+        world["network"]["machines"][0]["ip"] = "10.20.30.5"
+        with self.assertRaisesRegex(ValueError, "nenhuma sub-rede declarada"):
+            validate_world(world)
+
+
     def test_world_builder_requires_a_real_operator_home(self):
         with self.assertRaisesRegex(ValueError, "home do utilizador operator"):
             validate_world(default_world(), require_operator_home=True)
