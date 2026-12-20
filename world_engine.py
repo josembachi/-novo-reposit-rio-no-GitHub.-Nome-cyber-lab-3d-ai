@@ -21,6 +21,19 @@ MAX_SERVICES_PER_MACHINE = 64
 MAX_FILES = 5000
 MAX_TEXT = 100_000
 
+_ALLOWED_LAB_NETWORKS = tuple(
+    ipaddress.ip_network(value) for value in (
+        "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+        "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
+        "fc00::/7", "2001:db8::/32"
+    )
+)
+
+
+def _is_allowed_lab_ip(value: str) -> bool:
+    address = ipaddress.ip_address(value)
+    return any(address.version == network.version and address in network for network in _ALLOWED_LAB_NETWORKS)
+
 
 def _now() -> int:
     return int(time.time())
@@ -94,6 +107,21 @@ def validate_world(spec: Any, require_operator_home: bool = False) -> dict[str, 
     machines = network["machines"][:MAX_MACHINES]
     if not machines:
         raise ValueError("O mundo tem de conter pelo menos uma máquina.")
+    raw_subnets = network.get("subnets") or []
+    if not isinstance(raw_subnets, list) or not raw_subnets:
+        raise ValueError("O laboratório tem de declarar pelo menos uma sub-rede privada ou de documentação.")
+    clean_subnets = []
+    for subnet in raw_subnets[:32]:
+        try:
+            parsed_subnet = ipaddress.ip_network(str(subnet), strict=False)
+        except ValueError:
+            raise ValueError(f"Sub-rede inválida: {subnet}")
+        if not any(
+            parsed_subnet.version == allowed.version and parsed_subnet.subnet_of(allowed)
+            for allowed in _ALLOWED_LAB_NETWORKS
+        ):
+            raise ValueError(f"A sub-rede {subnet} não pertence a uma faixa privada/de documentação permitida.")
+        clean_subnets.append(str(parsed_subnet))
 
     clean_machines = []
     seen_ids = set()
@@ -108,6 +136,11 @@ def validate_world(spec: Any, require_operator_home: bool = False) -> dict[str, 
             ip = str(ipaddress.ip_address(str(machine.get("ip", ""))))
         except ValueError:
             raise ValueError(f"Endereço IP inválido na máquina {machine_id}.")
+        if not _is_allowed_lab_ip(ip):
+            raise ValueError(f"O IP {ip} não pertence a uma faixa privada/de documentação permitida.")
+        parsed_ip = ipaddress.ip_address(ip)
+        if not any(parsed_ip.version == ipaddress.ip_network(net).version and parsed_ip in ipaddress.ip_network(net) for net in clean_subnets):
+            raise ValueError(f"O IP {ip} não pertence a nenhuma sub-rede declarada no laboratório.")
         services = []
         for service in (machine.get("services") or [])[:MAX_SERVICES_PER_MACHINE]:
             if not isinstance(service, dict):
@@ -247,7 +280,7 @@ def validate_world(spec: Any, require_operator_home: bool = False) -> dict[str, 
     mission = spec.get("mission") if isinstance(spec.get("mission"), dict) else {}
     briefing = mission.get("briefing") if isinstance(mission.get("briefing"), dict) else {}
     actual_ips = [machine["ip"] for machine in clean_machines]
-    actual_subnets = [str(x)[:64] for x in (network.get("subnets") or [])[:32]]
+    actual_subnets = clean_subnets
     # O briefing nunca pode divergir dos alvos que existem realmente no mundo.
     briefing = {
         "situation": str(briefing.get("situation") or spec.get("description") or "Investiga o laboratório virtual.")[:700],
@@ -277,7 +310,7 @@ def validate_world(spec: Any, require_operator_home: bool = False) -> dict[str, 
         "difficulty": str(spec.get("difficulty") or "intermediate")[:24],
         "description": str(spec.get("description") or "")[:1000],
         "network": {
-            "subnets": [str(x)[:64] for x in (network.get("subnets") or [])[:32]],
+            "subnets": clean_subnets,
             "machines": clean_machines
         },
         "users": users,
