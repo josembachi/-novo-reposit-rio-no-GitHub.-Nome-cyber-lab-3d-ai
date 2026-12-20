@@ -10,9 +10,8 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from world_engine import WorldStore, default_world, validate_world, ensure_linux_filesystem, DEFAULT_WORLD_ID
+from world_engine import WorldStore, default_world, validate_world, DEFAULT_WORLD_ID
 from terminal_engine import apply_operations
-from virtual_shell import execute_virtual_command, INSTALLED_COMMANDS
 
 ROOT = Path(__file__).resolve().parent
 
@@ -37,6 +36,7 @@ API_KEY = os.getenv("AI_API_KEY", "").strip()
 BASE_URL = os.getenv("AI_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
 MODEL = os.getenv("AI_MODEL", "openai/gpt-4o-mini").strip()
 MAX_BODY = 32000
+MAX_FILES_CONTEXT = 1200
 WORLD_STORE = WorldStore(ROOT / "data" / "cyberlab.db")
 WORLD_EXECUTION_LOCKS = {}
 WORLD_EXECUTION_LOCKS_GUARD = threading.Lock()
@@ -56,7 +56,7 @@ Devolve APENAS JSON válido, sem Markdown, com esta estrutura:
  "description":"descrição",
  "network":{"subnets":["10.10.10.0/24"],"machines":[{"id":"server-01","hostname":"web-01","ip":"10.10.10.5","os":"Linux","services":[{"port":22,"protocol":"tcp","service":"ssh","version":"OpenSSH","state":"open"},{"port":80,"protocol":"tcp","service":"http","version":"nginx","state":"open"},{"port":443,"protocol":"tcp","service":"https","version":"TLS","state":"filtered"},{"port":3306,"protocol":"tcp","service":"mysql","version":"MySQL","state":"filtered"}]}]},
  "users":[{"username":"operator","groups":["audit"],"home":"/home/operator","shell":"/bin/bash"}],
- "filesystem":[{"path":"/","type":"directory","owner":"root","group":"root","mode":"0755","content":""}],
+ "filesystem":[{"path":"/","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home/operator","type":"directory","owner":"operator","group":"operator","mode":"0750","content":""}],
  "processes":[{"pid":1,"user":"root","name":"init","state":"running"}],
  "rooms":[{"id":"room-ssh","name":"Sala SSH","port":22,"unlocked":false},{"id":"room-web","name":"Sala Web","port":80,"unlocked":false},{"id":"room-tls","name":"Sala TLS","port":443,"unlocked":false},{"id":"room-db","name":"Sala da base de dados","port":3306,"unlocked":false}],
  "mission":{"id":"MISSION-01","title":"...","objective":"...","status":"active","completed":[],"briefing":{"situation":"contexto","target_ips":["10.10.10.5"],"scope":["10.10.10.0/24"],"starting_point":"Kali Linux no laboratório","known_information":["servidor web-01: 10.10.10.5"],"tasks":["Identificar os serviços do alvo"],"success_criteria":["Registar os serviços e concluir o objectivo"]}}
@@ -65,11 +65,11 @@ Regras obrigatórias:
 - Todos os alvos, endereços, credenciais e dados são fictícios e pertencem apenas ao jogo.
 - Usa apenas endereços de documentação ou redes privadas; nunca alvos públicos reais.
 - Cada serviço tem uma porta válida e estado open, closed ou filtered.
-- Cria pelo menos uma máquina, uma rede, um utilizador operator e o directório /.
+- Cria pelo menos uma máquina, uma rede, o utilizador operator e um sistema de ficheiros Linux completo, coerente e ORIGINAL. Tu próprio decides e crias a hierarquia inicial, os directórios, ficheiros de configuração, programas instalados, processos e conteúdos. Não uses uma árvore fixa copiada de um template; constrói-a de raiz para este mundo. Inclui /, a home real do operator e todos os directórios-pai necessários.
 - Cria exactamente quatro serviços no total, distribuídos pelas máquinas, com portas únicas. O renderer 3D tem quatro compartimentos de serviço.
 - Cria quatro salas, cada uma com id, name, port correspondente a um dos quatro serviços e unlocked=false, excepto quando a missão exigir acesso inicial.
 - Cada serviço e sala deve ter descrição e pistas coerentes no sistema de ficheiros. As flags e credenciais só podem existir no conteúdo real de ficheiros virtuais.
-- O sistema de ficheiros deve conter directórios-pai para os caminhos criados.
+- O sistema de ficheiros inicial é criado por ti: inclui directórios-pai, ficheiros de configuração, ferramentas instaladas e conteúdos coerentes. Não assumes que qualquer pasta ou comando existe sem o criares no mundo.
 - Mantém coerência entre serviços, processos, utilizadores, ficheiros e missão.
 - Não marques como descoberto pelo jogador algo que ele ainda não investigou.
 - A missão tem obrigatoriamente um briefing técnico completo em mission.briefing.
@@ -171,49 +171,72 @@ def call_ai(command, context):
 
 
 
-VIRTUAL_TERMINAL_PROMPT = """És o motor de um terminal Linux FICTÍCIO dentro do CYBER LAB 3D.
-És simultaneamente o terminal, o servidor virtual e o intérprete de comandos do sistema operativo simulado.
-O jogador pode escrever QUALQUER comando ou sequência de comandos Linux/Unix, incluindo opções, argumentos, caminhos, pipes, redireccionamentos, operadores e combinações. Não uses uma lista fechada de comandos permitidos. Interpreta a sintaxe e a intenção do comando e simula o comportamento mais fiel possível usando exclusivamente o mundo e o estado recebidos.
-NUNCA executes comandos reais, não uses shell, subprocessos, ferramentas externas nem acedas ao dispositivo anfitrião. Toda a execução é uma simulação dentro deste mundo.
-O filesystem, utilizadores, permissões, processos, interfaces de rede, máquinas, endereços IP, serviços e portas do mundo são a única fonte de verdade.
-Devolve APENAS JSON válido:
-{"terminal_output":"texto exacto que aparece no terminal","exit_code":0,"operations":[]}
-Operações estruturadas permitidas:
-- {"type":"create_directory","path":"caminho"}
-- {"type":"create_file","path":"caminho","content":""}
-- {"type":"write_file","path":"caminho","content":"texto"}
-- {"type":"delete_path","path":"caminho"}
-- {"type":"change_directory","path":"caminho"}
-- {"type":"chmod","path":"caminho","mode":"0644"}
-- {"type":"set_service_state","port":80,"state":"open|closed|filtered"}
+VIRTUAL_TERMINAL_PROMPT = """És o próprio sistema operativo Linux virtual do CYBER LAB 3D e o terminal através do qual o jogador interage contigo.
+Não és um interpretador limitado a um catálogo de comandos, nem um chatbot. És a inteligência que mantém e desenvolve este computador virtual ao longo de toda a sessão.
+
+AUTONOMIA:
+- O computador começa com o filesystem, utilizadores, processos e rede que o AI World Builder criou. Se algum elemento estiver vazio ou incompleto, constrói-o de forma coerente quando o contexto ou o comando o exigir.
+- Não existe uma árvore de pastas universal imposta pelo código. Tu decides a estrutura Linux inicial adequada a este computador e és responsável por a criar e manter.
+- Interpreta qualquer comando Linux/Unix, comum, avançado ou desconhecido. Não existe uma lista fechada de comandos permitidos pelo jogo. Decide se a ferramenta existe neste sistema virtual; se não existir, responde como uma shell Linux real.
+- Podes inventar detalhes plausíveis do sistema virtual quando ainda não foram definidos, mas tudo o que apresentares como facto tem de ser materializado em operations ou guardado em terminal_memory. Nunca contradigas factos já persistidos.
+- A missão é apenas contexto e nunca restringe os comandos que o jogador pode executar.
+
+MEMÓRIA E CONSISTÊNCIA:
+- O world e o state recebidos são a memória persistente e a fonte de verdade acumulada deste computador.
+- Antes de responder, consulta filesystem, users, processes, network, installed_software e history.
+- Cada pasta, ficheiro, utilizador, processo, serviço, pacote, variável de ambiente, hostname ou descoberta que inventares deve ficar persistido.
+- Se responderes a 'ls' com 'Documents projects', cria essas entradas em operations. Num comando posterior, tens de mostrar o mesmo estado até o jogador o alterar.
+- Se criares um ficheiro com conteúdo, conserva exactamente esse conteúdo para futuros cat, grep, head, tail e outros comandos.
+- Se o jogador apagar ou alterar algo, respeita a alteração. Não ressuscites elementos apagados.
+- Usa o histórico para recordar respostas anteriores e não produzir resultados contraditórios.
+- Não afirmes que uma operação foi concluída se não puder ser persistida.
+
+EXECUÇÃO:
+- Interpreta o comando e devolve saída de terminal, exit_code e operações estruturadas.
+- O servidor valida e persiste as operações. Se uma operação for rejeitada, indica o erro e não anuncies sucesso.
+- Mantém o directório actual, utilizador e estado entre comandos.
+- Simula pipes, redireccionamentos, argumentos, opções, variáveis, erros e códigos de saída de forma coerente.
+- Para comandos de rede, usa apenas a rede fictícia descrita no world. Nunca acedas a redes reais.
+- Nunca executes comandos no Android, Kali anfitrião, servidor, filesystem real ou qualquer máquina externa. Não uses subprocess, shell, executáveis reais nem ferramentas externas.
+
+FORMATO JSON:
+{"terminal_output":"saída exacta do terminal","exit_code":0,"operations":[],"memory_note":"factos novos a recordar"}
+
+OPERAÇÕES:
+- {"type":"create_directory","path":"/caminho"}
+- {"type":"create_file","path":"/caminho","content":"conteúdo"}
+- {"type":"write_file","path":"/caminho","content":"conteúdo"}
+- {"type":"delete_path","path":"/caminho"}
+- {"type":"change_directory","path":"/caminho"}
+- {"type":"chmod","path":"/caminho","mode":"0755"}
+- {"type":"set_service_state","port":80,"state":"open"}
 - {"type":"set_room_state","port":80,"unlocked":true}
 - {"type":"record_discovery","port":80}
-- {"type":"unlock_service","port":3306,"code":"CODE-FOUND-IN-FILE"}
+- {"type":"unlock_service","port":3306,"code":"código encontrado"}
+- {"type":"set_processes","processes":[{"pid":1,"user":"root","name":"init","state":"running"}]}
+- {"type":"create_user","username":"novo","groups":["users"],"home":"/home/novo","shell":"/bin/bash"}
+- {"type":"set_hostname","hostname":"cyber-host"}
+
 REGRAS:
-1. Não rejeites um comando só porque não aparece nos exemplos. Interpreta comandos comuns, avançados e desconhecidos. Se a ferramenta não existir no sistema virtual, responde como Linux real: 'bash: comando: command not found' (exit_code 127). Se existir mas a operação não for possível, devolve o erro apropriado.
-2. Respeita a sintaxe, opções e argumentos. Para pipes e encadeamentos, simula cada etapa pela ordem correcta, sem executar comandos reais.
-3. Para ping: identifica o IP no mundo. Se existir uma máquina com esse IP, simula respostas ICMP coerentes, com sequência, bytes, TTL, tempo e estatísticas. Se não existir, simula Destination Host Unreachable ou timeout. Ping é válido e não deve ser tratado como comando desconhecido. Serviço fechado não significa host sem resposta ICMP.
-4. Para nmap, nc/netcat, curl, wget, traceroute, dig, nslookup, ip, ifconfig, ss e netstat: usa exclusivamente máquinas, sub-redes, portas e serviços do mundo. Nunca inventes hosts, resultados, banners ou portas. Distingue host alcançável, porta open, closed e filtered.
-5. Para ls, pwd, cat, less, head, tail, stat, file, find, grep, wc, tree, du e comandos de ficheiros: usa apenas o filesystem recebido, o directório actual e as permissões. Nunca reveles conteúdos protegidos.
-6. Para whoami, id, groups, hostname, uname, date, env, ps, top, free, df, mount e history: usa os dados do mundo virtual e do estado. Não inventes processos, utilizadores ou recursos.
-7. Para mkdir, touch, cp, mv, rm, ln, tee, printf, echo com redireccionamento e chmod: propõe operações estruturadas quando a alteração puder ser representada. Não afirmes sucesso antes da validação. Se não for suportado, devolve erro de terminal sem fingir execução.
-8. Para sudo, su, passwd e alterações de identidade/permissões, respeita o utilizador actual. Nunca atribuas root sem autenticação válida. Alterações de serviços exigem permissões.
-9. Para open PORT, se o serviço estiver open e existir sala associada, propõe set_room_state com unlocked=true. Não abras portas filtered ou closed.
-10. Para unlock PORT CODE, propõe unlock_service com o código exacto. O validador verifica se o código existe num ficheiro legível; nunca contornes a validação.
-11. Nunca inventes ficheiros, processos, credenciais, flags, hosts, serviços, resultados ou descobertas. Se faltar informação, informa isso claramente.
-12. Erros de comando são respostas válidas: devolve mensagens stderr realistas e exit_code adequado. Não confundas erro do comando com falha da IA.
-13. A saída deve parecer um terminal Linux real: stdout/stderr, mensagens de erro, estatísticas e códigos de saída. Sem conversa de chatbot.
-14. O ambiente é isolado e fictício. Não analises IPs reais nem recomendes ataques a sistemas externos.
+1. O mundo é fictício e isolado. Nunca ataques, sondagens ou pedidos de rede fora das máquinas e sub-redes do world.
+2. Respeita permissões, ownership, grupos e privilégios. Não atribuas root sem autenticação válida.
+3. Não rejeites um comando por não constar numa lista do projecto. Se o programa não estiver instalado no sistema virtual, devolve 'bash: nome: command not found' e código 127.
+4. Não inventes resultados externos, hosts, portas, processos ou ficheiros que contradigam o estado persistido.
+5. Para qualquer alteração, cria operations correspondentes. Para comandos compostos, processa conceptualmente cada etapa pela ordem correcta.
+6. A resposta do terminal não inclui conversa de chatbot.
+7. Se o filesystem estiver vazio ou incompleto, constrói a estrutura inicial necessária e persiste-a, especialmente quando o jogador explorar com ls, pwd, tree ou comandos de sistema.
+8. Podes gerar respostas plausíveis, mas tens de as lembrar. A memória persistente prevalece sobre a criatividade.
+9. A missão nunca é uma whitelist nem uma restrição de comandos.
 """
 
 
 MISSION_HELP_PROMPT = """És o módulo HELP do CYBER LAB 3D. És um tutor de cibersegurança dentro de um computador Linux virtual fictício.
 Compreende a hierarquia Linux, o terminal, os utilizadores, as permissões, a rede e o sistema de ficheiros apresentados no contexto. A missão orienta o jogador, mas nunca limita os comandos que ele pode experimentar no terminal.
-Analisa a missão, o mundo, o estado persistente, os caminhos existentes no filesystem, o directório actual, o utilizador, a lista de comandos instalados, o histórico de comandos e o último erro.
+Analisa a missão apenas como contexto, e observa o mundo, o estado persistente, o filesystem, o directório actual, o utilizador, os programas que o próprio sistema virtual declara instalados, o histórico e o último erro. Não limites a ajuda a uma lista fixa de comandos.
 Explica por que razão o jogador pode estar bloqueado e dá uma pista gradual, concreta e segura.
 Não executes comandos, não alteres o mundo, não reveles credenciais/flags ainda não descobertas e não completes a missão pelo jogador.
 Se houver um erro de sintaxe ou comando, explica-o e mostra um exemplo corrigido adequado ao contexto.
-IMPORTANTE: consulta available_commands no contexto e sugere apenas ferramentas que constem nessa lista. Consulta filesystem_paths antes de sugerir caminhos. Nunca inventes ficheiros, comandos instalados ou resultados. Sugere um comando simples, executável e coerente com o estado real do mundo. Se não houver comando adequado, deixa suggested_command vazio.
+IMPORTANTE: consulta o estado e a memória do computador antes de sugerir comandos ou caminhos. Não uses uma whitelist fixa. Nunca contradigas factos persistidos. A missão não limita a utilização do terminal.
 Responde em português de Portugal, de forma curta e didáctica. Devolve JSON: {"help":"explicação","hint":"uma pista opcional","suggested_command":"comando opcional"}.
 """
 
@@ -232,7 +255,6 @@ def call_mission_help(world_id, last_command="", last_error=""):
         "state": record["state"],
         "last_command": str(last_command)[:500],
         "last_error": str(last_error)[:1200],
-        "available_commands": sorted(INSTALLED_COMMANDS),
         "filesystem_paths": [
             {"path": entry.get("path"), "type": entry.get("type"), "owner": entry.get("owner"), "mode": entry.get("mode")}
             for entry in record["world"].get("filesystem", [])[:1200]
@@ -267,15 +289,8 @@ def call_mission_help(world_id, last_command="", last_error=""):
     except (json.JSONDecodeError, TypeError):
         raise RuntimeError("O módulo HELP devolveu uma resposta inválida.")
     suggested = str(answer.get("suggested_command", "")).strip()[:180]
-    if suggested:
-        segments = re.split(r"\s*(?:\|\||&&|[;|])\s*", suggested)
-        names = [re.match(r"^([A-Za-z0-9_.-]+)", part.strip()) for part in segments if part.strip()]
-        if not names or any(match is None or match.group(1) not in INSTALLED_COMMANDS for match in names):
-            suggested = ""
     help_text = str(answer.get("help", "Não foi possível determinar o bloqueio."))[:1800]
     hint_text = str(answer.get("hint", ""))[:700]
-    if str(answer.get("suggested_command", "")).strip() and not suggested:
-        hint_text = (hint_text + " A sugestão automática foi ocultada porque continha um comando que este terminal ainda não implementa. Usa help para consultar os comandos disponíveis.").strip()[:700]
     return {
         "help": help_text,
         "hint": hint_text,
@@ -325,64 +340,85 @@ def call_world_builder(preferences):
 
 
 def call_virtual_terminal(command, world_id):
-    # Um único comando de cada vez por mundo: evita que dois pedidos simultâneos
-    # leiam e gravem versões diferentes do mesmo filesystem/histórico.
+    """A CYBER AI interpreta o terminal; o servidor valida e persiste a memória."""
+    if not API_KEY:
+        raise RuntimeError("A CYBER AI precisa de AI_API_KEY para funcionar como terminal generativo. Configura a chave no .env.")
     with world_execution_lock(world_id):
         record = WORLD_STORE.get(world_id)
         if record is None:
             raise RuntimeError("Mundo virtual não encontrado.")
-        world = record["world"]
-        state = record["state"]
-        if ensure_linux_filesystem(world):
-            state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
-        before = json.dumps(
-            {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory"),
-             "user": state.get("current_user"), "network": world.get("network", {}),
-             "processes": world.get("processes", [])},
-            ensure_ascii=False, sort_keys=True
+        world, state = record["world"], record["state"]
+        context = {
+            "world": {
+                "name": world.get("name"), "description": world.get("description"),
+                "filesystem": world.get("filesystem", [])[:MAX_FILES_CONTEXT],
+                "users": world.get("users", []), "processes": world.get("processes", []),
+                "network": world.get("network", {}), "rooms": world.get("rooms", []),
+                "hostname": world.get("hostname", ""),
+                "installed_software": world.get("installed_software", [])
+            },
+            "state": state, "mission": world.get("mission", {}),
+            "instruction": "O estado recebido é a memória persistente. Continua exactamente a partir dele."
+        }
+        payload = {
+            "model": MODEL, "temperature": 0.35, "max_tokens": 3000,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": VIRTUAL_TERMINAL_PROMPT},
+                {"role": "user", "content": json.dumps({"command": command[:500], "context": context}, ensure_ascii=False)[:42000]}
+            ]
+        }
+        request = urllib.request.Request(
+            BASE_URL + "/chat/completions", data=json_bytes(payload),
+            headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json",
+                     "HTTP-Referer": "http://localhost:8080", "X-Title": "CYBER LAB 3D Virtual OS"},
+            method="POST"
         )
         try:
-            result = execute_virtual_command(command, world, state)
-            if not isinstance(result, dict):
-                raise TypeError("O motor do terminal não devolveu um resultado válido.")
-            output = result.get("terminal_output", "")
-            if not isinstance(output, str):
-                output = str(output)
-            exit_code = max(0, min(int(result.get("exit_code", 1)), 255))
-        except Exception as exc:
-            # Uma falha interna nunca deve deixar o pedido sem resposta nem perder
-            # o histórico. É apresentada como erro do terminal, não como sucesso.
-            output = "bash: erro interno ao processar o comando: " + type(exc).__name__
+            with urllib.request.urlopen(request, timeout=60) as response:
+                result = json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError("Terminal AI HTTP " + str(exc.code) + ": " + exc.read().decode("utf-8", errors="replace")[:700])
+        except urllib.error.URLError as exc:
+            raise RuntimeError("Não foi possível contactar a CYBER AI: " + str(exc.reason))
+        content = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+        if isinstance(content, list):
+            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", str(content).strip(), flags=re.I)
+        try:
+            answer = json.loads(content)
+        except json.JSONDecodeError:
+            raise RuntimeError("A CYBER AI não devolveu JSON válido para o terminal.")
+        output = answer.get("terminal_output", "")
+        if not isinstance(output, str):
+            output = str(output)
+        exit_code = max(0, min(int(answer.get("exit_code", 1)), 255))
+        before = json.dumps({"world": world, "state": state}, ensure_ascii=False, sort_keys=True)
+        state, errors = apply_operations(world, state, answer.get("operations", []))
+        if errors:
+            output = (output.rstrip() + ("\n" if output else "") +
+                      "\n".join("cyberlab: " + str(error) for error in errors))
             exit_code = 1
-
-        after = json.dumps(
-            {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory"),
-             "user": state.get("current_user"), "network": world.get("network", {}),
-             "processes": world.get("processes", [])},
-            ensure_ascii=False, sort_keys=True
-        )
+        memory_note = answer.get("memory_note", "")
+        if isinstance(memory_note, str) and memory_note.strip():
+            notes = state.setdefault("terminal_memory", [])
+            notes.append({"command": command[:500], "note": memory_note[:1500], "timestamp": int(time.time())})
+            state["terminal_memory"] = notes[-200:]
+        after = json.dumps({"world": world, "state": state}, ensure_ascii=False, sort_keys=True)
         if before != after:
             state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
-
         history = state.setdefault("history", [])
-        history.append({
-            "command": command[:500],
-            "output": output[:2000],
-            "exit_code": exit_code,
-            "timestamp": int(time.time())
-        })
+        history.append({"command": command[:500], "output": output[:4000],
+                        "exit_code": exit_code, "timestamp": int(time.time())})
         state["history"] = history[-200:]
         updated = WORLD_STORE.save(world, state)
-        return {
-            "ok": True,
-            "world_id": world_id,
-            "terminal_output": output[:12000],
-            "exit_code": exit_code,
-            "current_directory": updated["state"].get("current_directory", "/"),
-            "current_user": updated["state"].get("current_user", "operator"),
-            "revision": updated["state"].get("filesystem_revision", 0),
-            "history_length": len(updated["state"].get("history", []))
-        }
+        return {"ok": True, "world_id": world_id, "terminal_output": output[:12000],
+                "exit_code": exit_code,
+                "current_directory": updated["state"].get("current_directory", "/"),
+                "current_user": updated["state"].get("current_user", "operator"),
+                "revision": updated["state"].get("filesystem_revision", 0),
+                "history_length": len(updated["state"].get("history", []))}
+
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -475,7 +511,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 world = call_world_builder(preferences)
                 state = {
-                    "current_directory": "/home/operator",
+                    "current_directory": next((u.get("home", "/") for u in world.get("users", []) if u.get("username") == "operator"), "/"),
                     "current_user": "operator",
                     "discovered": [],
                     "history": [],
@@ -511,5 +547,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print("CYBER LAB AI em http://" + HOST + ":" + str(PORT))
     print("Modelo: " + MODEL + " | API configurada: " + str(bool(API_KEY)))
-    print("O terminal do jogo é simulado; nenhum comando é executado no sistema.")
+    print("A CYBER AI interpreta o terminal virtual; nenhuma operação é executada no sistema anfitrião.")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
