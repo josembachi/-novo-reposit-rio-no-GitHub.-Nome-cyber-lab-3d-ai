@@ -71,6 +71,7 @@ class WorldEngineTests(unittest.TestCase):
         service = world["network"]["machines"][0]["services"][0]
         room = next(room for room in world["rooms"] if room["port"] == service["port"])
         service["state"] = "filtered"
+        room["unlocked"] = False
         _, errors = apply_operations(world, state, [{"type": "set_room_state", "port": service["port"], "unlocked": True}])
         self.assertTrue(errors)
         self.assertFalse(room["unlocked"])
