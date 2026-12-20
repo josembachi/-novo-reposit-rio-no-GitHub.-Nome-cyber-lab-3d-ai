@@ -907,7 +907,8 @@ document.querySelector('#useHelpCommand').addEventListener('click',()=>{
   const command = raw.trim();
   if(!command || aiBusy) return;
   lastTerminalCommand = command;
-  lastTerminalError = '';\n  cmdHistory.push(command);
+  lastTerminalError = '';
+  cmdHistory.push(command);
   histIndex = cmdHistory.length;
   if(command.toLowerCase() === 'clear'){ output.replaceChildren(); return; }
   if(!activeWorldId){ log('ERRO: ainda não existe um mundo virtual criado pela IA.', 'bad'); return; }
