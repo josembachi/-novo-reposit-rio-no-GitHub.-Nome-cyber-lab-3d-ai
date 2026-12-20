@@ -116,20 +116,21 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 if kind == "write_file":
                     if not existing or existing.get("type") != "file":
                         raise ValueError(f"Ficheiro inexistente: {path}")
-                    if not _can_write(path, current_user):
+                    if not _can_write(world, path, current_user, existing):
                         raise ValueError("Permissão negada.")
                     existing["content"] = str(op.get("content", ""))[:100000]
                     continue
 
                 if kind == "delete_path":
-                    if path in {"/", "/home", "/home/operator", "/tmp"} or not existing:
+                    operator_home = next((u.get("home", "/home/operator") for u in world.get("users", []) if u.get("username") == "operator"), "/home/operator")
+                    if path in {"/", "/home", operator_home, "/tmp"} or not existing:
                         raise ValueError(f"Não é possível remover '{path}'.")
-                    if not _can_write(path, current_user):
+                    if not _can_write(world, path, current_user):
                         raise ValueError("Permissão negada.")
                     prefix = path.rstrip("/") + "/"
                     filesystem[:] = [entry for entry in filesystem if entry.get("path") != path and not entry.get("path", "").startswith(prefix)]
                     if state.get("current_directory") == path or str(state.get("current_directory", "")).startswith(prefix):
-                        state["current_directory"] = "/home/operator"
+                        state["current_directory"] = operator_home if _find_entry(filesystem, operator_home) else "/"
                     continue
 
                 if kind == "chmod":
