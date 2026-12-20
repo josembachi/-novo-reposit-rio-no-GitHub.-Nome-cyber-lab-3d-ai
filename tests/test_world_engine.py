@@ -148,6 +148,88 @@ class WorldEngineTests(unittest.TestCase):
 
 
 
+    def test_world_builder_requires_a_real_operator_home(self):
+        with self.assertRaisesRegex(ValueError, "home do utilizador operator"):
+            validate_world(default_world(), require_operator_home=True)
+
+    def test_filesystem_rejects_missing_parent_directories(self):
+        world = default_world()
+        world["filesystem"].append({
+            "path": "/etc/ssh/sshd_config", "type": "file",
+            "owner": "root", "group": "root", "mode": "0644", "content": ""
+        })
+        with self.assertRaisesRegex(ValueError, "directório pai '/etc/ssh'"):
+            validate_world(world)
+
+    def test_filesystem_rejects_duplicate_paths(self):
+        world = default_world()
+        world["filesystem"].append({
+            "path": "/", "type": "directory", "owner": "root",
+            "group": "root", "mode": "0755", "content": ""
+        })
+        with self.assertRaisesRegex(ValueError, "Caminho repetido"):
+            validate_world(world)
+
+    def test_filesystem_normalizes_redundant_separators(self):
+        world = default_world()
+        world["filesystem"].extend([
+            {"path": "//home", "type": "directory", "owner": "root", "group": "root", "mode": "0755"},
+            {"path": "/home//operator", "type": "directory", "owner": "operator", "group": "operator", "mode": "0750"}
+        ])
+        clean = validate_world(world, require_operator_home=True)
+        self.assertIn("/home/operator", {entry["path"] for entry in clean["filesystem"]})
+
+    def test_bootstrap_is_independent_of_entry_order(self):
+        world = default_world()
+        state = {"current_directory": "/", "current_user": "operator", "history": []}
+        entries = [
+            {"path": "/home/operator/docs/readme.txt", "type": "file", "content": "hello"},
+            {"path": "/home/operator/docs", "type": "directory"},
+            {"path": "/home/operator", "type": "directory", "owner": "operator", "group": "operator"},
+            {"path": "/home", "type": "directory"}
+        ]
+        state, errors = apply_operations(world, state, [{"type": "bootstrap_filesystem", "entries": entries}])
+        self.assertEqual(errors, [])
+        self.assertIn("/home/operator/docs/readme.txt", {entry["path"] for entry in world["filesystem"]})
+
+    def test_virtual_path_supports_parent_navigation(self):
+        from terminal_engine import virtual_path
+        self.assertEqual(virtual_path("..", "/home/operator"), "/home")
+        self.assertEqual(virtual_path("../../etc", "/home/operator"), "/etc")
+
+    def test_apply_operations_does_not_increment_revision_twice(self):
+        world = default_world()
+        state = {"current_directory": "/", "current_user": "root", "filesystem_revision": 0}
+        _, errors = apply_operations(world, state, [{"type": "create_directory", "path": "/var"}])
+        self.assertEqual(errors, [])
+        self.assertEqual(state["filesystem_revision"], 0)
+
+    def test_unlock_accepts_group_readable_evidence(self):
+        world = default_world()
+        world["users"][0]["groups"] = ["audit"]
+        world["filesystem"].append({
+            "path": "/evidence.txt", "type": "file", "owner": "root",
+            "group": "audit", "mode": "0640", "content": "ACCESS=GROUP-KEY-42"
+        })
+        state = {"current_directory": "/", "current_user": "operator"}
+        _, errors = apply_operations(world, state, [
+            {"type": "unlock_service", "port": 3306, "code": "GROUP-KEY-42"}
+        ])
+        self.assertEqual(errors, [])
+
+    def test_chmod_rejects_non_octal_modes(self):
+        world = default_world()
+        world["filesystem"].append({
+            "path": "/note.txt", "type": "file", "owner": "operator",
+            "group": "operator", "mode": "0644", "content": ""
+        })
+        state = {"current_directory": "/", "current_user": "operator"}
+        _, errors = apply_operations(world, state, [
+            {"type": "chmod", "path": "/note.txt", "mode": "0888"}
+        ])
+        self.assertTrue(any("Modo chmod inválido" in error for error in errors))
+
+
 class VirtualShellTests(unittest.TestCase):
     def setUp(self):
         self.world = validate_world(default_world())
