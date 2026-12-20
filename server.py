@@ -217,6 +217,8 @@ OPERAÇÕES:
 - {"type":"set_processes","processes":[{"pid":1,"user":"root","name":"init","state":"running"}]}
 - {"type":"create_user","username":"novo","groups":["users"],"home":"/home/novo","shell":"/bin/bash"}
 - {"type":"set_hostname","hostname":"cyber-host"}
+- {"type":"set_environment","key":"PATH","value":"/usr/local/bin:/usr/bin:/bin"}
+- {"type":"set_installed_software","packages":["bash","coreutils","python3"]}
 
 REGRAS:
 1. O mundo é fictício e isolado. Nunca ataques, sondagens ou pedidos de rede fora das máquinas e sub-redes do world.
@@ -356,7 +358,8 @@ def call_virtual_terminal(command, world_id):
                 "users": world.get("users", []), "processes": world.get("processes", []),
                 "network": world.get("network", {}), "rooms": world.get("rooms", []),
                 "hostname": world.get("hostname", ""),
-                "installed_software": world.get("installed_software", [])
+                "installed_software": world.get("installed_software", []),
+                "environment": world.get("environment", {})
             },
             "state": state, "mission": world.get("mission", {}),
             "instruction": "O estado recebido é a memória persistente. Continua exactamente a partir dele."
