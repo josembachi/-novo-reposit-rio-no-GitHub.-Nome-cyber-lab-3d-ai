@@ -56,7 +56,7 @@ Devolve APENAS JSON válido, sem Markdown, com esta estrutura:
  "description":"descrição",
  "network":{"subnets":["10.10.10.0/24"],"machines":[{"id":"server-01","hostname":"web-01","ip":"10.10.10.5","os":"Linux","services":[{"port":22,"protocol":"tcp","service":"ssh","version":"OpenSSH","state":"open"},{"port":80,"protocol":"tcp","service":"http","version":"nginx","state":"open"},{"port":443,"protocol":"tcp","service":"https","version":"TLS","state":"filtered"},{"port":3306,"protocol":"tcp","service":"mysql","version":"MySQL","state":"filtered"}]}]},
  "users":[{"username":"operator","groups":["audit"],"home":"/home/operator","shell":"/bin/bash"}],
- "filesystem":[],
+ "filesystem":[{"path":"/","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home/operator","type":"directory","owner":"operator","group":"operator","mode":"0750","content":""}],
  "processes":[{"pid":1,"user":"root","name":"init","state":"running"}],
  "rooms":[{"id":"room-ssh","name":"Sala SSH","port":22,"unlocked":false},{"id":"room-web","name":"Sala Web","port":80,"unlocked":false},{"id":"room-tls","name":"Sala TLS","port":443,"unlocked":false},{"id":"room-db","name":"Sala da base de dados","port":3306,"unlocked":false}],
  "mission":{"id":"MISSION-01","title":"...","objective":"...","status":"active","completed":[],"briefing":{"situation":"contexto","target_ips":["10.10.10.5"],"scope":["10.10.10.0/24"],"starting_point":"Kali Linux no laboratório","known_information":["servidor web-01: 10.10.10.5"],"tasks":["Identificar os serviços do alvo"],"success_criteria":["Registar os serviços e concluir o objectivo"]}}
@@ -65,7 +65,7 @@ Regras obrigatórias:
 - Todos os alvos, endereços, credenciais e dados são fictícios e pertencem apenas ao jogo.
 - Usa apenas endereços de documentação ou redes privadas; nunca alvos públicos reais.
 - Cada serviço tem uma porta válida e estado open, closed ou filtered.
-- Cria pelo menos uma máquina, uma rede, o utilizador operator e um sistema de ficheiros Linux completo, coerente e ORIGINAL. Tu próprio decides e crias a hierarquia inicial, os directórios, ficheiros de configuração, programas instalados, processos e conteúdos. Não uses uma árvore fixa copiada de um template; constrói-a de raiz para este mundo. Inclui /, a home real do operator e todos os directórios-pai necessários.
+- Cria pelo menos uma máquina, uma rede, o utilizador operator e um sistema de ficheiros Linux completo, coerente e ORIGINAL. Tu próprio decides e crias a hierarquia inicial, os directórios, ficheiros de configuração, programas instalados, processos e conteúdos. Não uses uma árvore fixa copiada de um template; constrói-a de raiz para este mundo. O campo filesystem NUNCA pode ficar vazio: inclui obrigatoriamente uma entrada para / (type directory), /home e a home real do operator, com todos os directórios-pai necessários. A estrutura mostrada no JSON é apenas o mínimo estrutural, não uma árvore completa a copiar.
 - Cria exactamente quatro serviços no total, distribuídos pelas máquinas, com portas únicas. O renderer 3D tem quatro compartimentos de serviço.
 - Cria quatro salas, cada uma com id, name, port correspondente a um dos quatro serviços e unlocked=false, excepto quando a missão exigir acesso inicial.
 - Cada serviço e sala deve ter descrição e pistas coerentes no sistema de ficheiros. As flags e credenciais só podem existir no conteúdo real de ficheiros virtuais.
