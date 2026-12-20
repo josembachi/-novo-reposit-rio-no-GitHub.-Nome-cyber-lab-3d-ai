@@ -698,6 +698,10 @@ document.querySelector('#serviceClose').onclick = () => document.querySelector('
 async function loadSavedWorlds() {
   const select = document.querySelector('#savedWorlds');
   if(!select) return;
+  select.addEventListener('change', () => {
+    const button = document.querySelector('#start');
+    button.textContent = select.value ? 'CONTINUAR MUNDO GUARDADO' : 'CRIAR MUNDO COM IA';
+  });
   try {
     const response = await fetch('/api/world/list');
     const data = await response.json();
