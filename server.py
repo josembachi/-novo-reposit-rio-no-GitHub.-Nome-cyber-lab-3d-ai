@@ -56,7 +56,7 @@ Devolve APENAS JSON válido, sem Markdown, com esta estrutura:
  "description":"descrição",
  "network":{"subnets":["10.10.10.0/24"],"machines":[{"id":"server-01","hostname":"web-01","ip":"10.10.10.5","os":"Linux","services":[{"port":22,"protocol":"tcp","service":"ssh","version":"OpenSSH","state":"open"},{"port":80,"protocol":"tcp","service":"http","version":"nginx","state":"open"},{"port":443,"protocol":"tcp","service":"https","version":"TLS","state":"filtered"},{"port":3306,"protocol":"tcp","service":"mysql","version":"MySQL","state":"filtered"}]}]},
  "users":[{"username":"operator","groups":["audit"],"home":"/home/operator","shell":"/bin/bash"}],
- "filesystem":[{"path":"/","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home/operator","type":"directory","owner":"operator","group":"operator","mode":"0750","content":""}],
+ "filesystem":[],
  "processes":[{"pid":1,"user":"root","name":"init","state":"running"}],
  "rooms":[{"id":"room-ssh","name":"Sala SSH","port":22,"unlocked":false},{"id":"room-web","name":"Sala Web","port":80,"unlocked":false},{"id":"room-tls","name":"Sala TLS","port":443,"unlocked":false},{"id":"room-db","name":"Sala da base de dados","port":3306,"unlocked":false}],
  "mission":{"id":"MISSION-01","title":"...","objective":"...","status":"active","completed":[],"briefing":{"situation":"contexto","target_ips":["10.10.10.5"],"scope":["10.10.10.0/24"],"starting_point":"Kali Linux no laboratório","known_information":["servidor web-01: 10.10.10.5"],"tasks":["Identificar os serviços do alvo"],"success_criteria":["Registar os serviços e concluir o objectivo"]}}
