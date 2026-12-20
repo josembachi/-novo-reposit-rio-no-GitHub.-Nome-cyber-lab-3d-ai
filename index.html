@@ -85,13 +85,10 @@ canvas{display:block}
 }
 .line{margin:0 0 3px}
 .good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.cyan{color:var(--cyan)}.dim{color:var(--muted)}
-.inputrow{display:flex;align-items:center;border-top:1px solid #1b3a4b;padding:8px 10px;gap:8px;background:rgba(4,12,20,.92);min-height:54px}
+.inputrow{display:flex;align-items:center;gap:7px;padding:7px 10px 9px;background:transparent;min-height:48px;flex-shrink:0}
 .prompt{color:var(--green);font:11px monospace;white-space:nowrap;flex-shrink:0}
 #command{background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:16px monospace;min-width:0;width:0}
-button.exec{
-  background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:7px;
-  padding:9px 12px;font-weight:700;cursor:pointer;font-size:11px;min-height:40px;flex-shrink:0
-}
+button.exec{background:transparent;color:var(--cyan);border:1px solid #26758b;border-radius:7px;padding:7px 10px;font-weight:700;cursor:pointer;font-size:10px;min-height:36px;flex-shrink:0}
 #doorPanel{
   position:fixed;z-index:7;display:none;left:12px;top:186px;width:min(300px,62vw);
   padding:13px 14px;border-radius:10px;pointer-events:auto
@@ -169,27 +166,26 @@ button.exec{
   .hint{bottom:270px;font-size:10px}
   .terminal{left:8px;right:8px;bottom:7px;height:250px;border-radius:14px}
   .terminal.collapsed{height:40px}
+  .terminal.expanded{height:70dvh;max-height:70dvh;bottom:7px}
+  .terminal.expanded #output{min-height:0}
+  .terminal.expanded + .overlay{display:none}
   .term-head{min-height:48px;padding:5px 7px;letter-spacing:.3px;font-size:9px}
   .term-head>span{max-width:100%;font-size:8px}
   .term-head-actions{gap:4px}
   .term-toggle{padding:5px 6px;font-size:9px}
   #flagsHud{font-size:9px}
   #output{font-size:12px;line-height:1.45;padding:8px 10px}
-  .inputrow{min-height:58px;padding:7px 8px;gap:6px}
+  .inputrow{min-height:48px;padding:6px 8px;gap:5px}
   .prompt{font-size:9px;letter-spacing:-.4px}
   #command{font-size:16px}
-  button.exec{min-height:40px;padding:8px 9px;font-size:10px}
+  button.exec{min-height:36px;padding:7px 8px;font-size:9px}
 }
 
 /* Controlos adaptativos: joystick de movimento + arrastar para orientar a câmara */
 #mobileControls{position:fixed;z-index:9;inset:0;display:none;pointer-events:none}
-.move-stick{position:fixed;left:18px;bottom:276px;width:126px;height:142px;pointer-events:auto;touch-action:none;user-select:none}
-.move-stick-ring{position:absolute;left:0;bottom:16px;width:112px;height:112px;border:2px solid rgba(77,234,255,.65);border-radius:50%;background:rgba(5,25,39,.72);box-shadow:0 0 22px rgba(0,190,230,.18);display:grid;place-items:center}
-.move-stick-knob{width:48px;height:48px;border-radius:50%;border:2px solid #65efff;background:radial-gradient(circle at 35% 30%,#174c62,#082536 72%);box-shadow:0 3px 12px rgba(0,0,0,.5);transform:translate(0,0);will-change:transform}
-.stick-label{position:absolute;bottom:0;left:0;width:112px;text-align:center;color:#8ca8ba;font-size:9px;font-weight:800;letter-spacing:1.5px}
-.mobile-forward{position:fixed;left:160px;bottom:310px;width:66px;height:66px;border-radius:50%;border:1px solid #43dff4;background:rgba(8,45,63,.9);color:var(--cyan);font-size:25px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:auto;touch-action:none}
-.mobile-forward small{font-size:7px;letter-spacing:.5px}
-.mobile-inspect{position:fixed;right:14px;bottom:310px;height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--cyan);background:rgba(8,34,50,.92);color:var(--cyan);font-weight:800;font-size:10px;letter-spacing:.5px;pointer-events:auto;touch-action:manipulation}
+.mobile-forward{position:fixed;left:22px;bottom:270px;width:72px;height:72px;border-radius:50%;border:2px solid #43dff4;background:rgba(8,45,63,.94);color:var(--cyan);font-size:27px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:auto;touch-action:none;box-shadow:0 0 20px rgba(0,190,230,.18)}
+.mobile-forward small{font-size:8px;letter-spacing:.5px}
+.mobile-inspect{position:fixed;right:14px;bottom:282px;height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--cyan);background:rgba(8,34,50,.92);color:var(--cyan);font-weight:800;font-size:10px;letter-spacing:.5px;pointer-events:auto;touch-action:manipulation}
 #mobileControls button{user-select:none;-webkit-user-select:none}
 @media (hover:hover) and (pointer:fine) and (min-width:761px){
   #mobileControls{display:none!important}
@@ -199,17 +195,12 @@ button.exec{
 @media (hover:none) and (pointer:coarse), (max-width:760px){
   html,body{overscroll-behavior:none}
   #mobileControls{display:block}
-  .move-stick{left:14px;bottom:270px;width:116px;height:132px}
-  .move-stick-ring{width:104px;height:104px}
-  .move-stick-knob{width:44px;height:44px}
-  .stick-label{width:104px}
-  .mobile-forward{left:140px;bottom:300px;width:58px;height:58px}
-  .mobile-inspect{right:12px;bottom:305px}
+  .mobile-forward{left:14px;bottom:270px;width:64px;height:64px}
+  .mobile-inspect{right:12px;bottom:278px}
 }
 @media(max-width:390px){
-  .move-stick{left:10px;bottom:268px;transform:scale(.92);transform-origin:bottom left}
-  .mobile-forward{left:124px;bottom:296px;width:54px;height:54px}
-  .mobile-inspect{right:9px;bottom:300px;padding:0 9px;font-size:9px}
+  .mobile-forward{left:10px;bottom:265px;width:58px;height:58px}
+  .mobile-inspect{right:9px;bottom:274px;padding:0 9px;font-size:9px}
   .terminal{height:244px}
 }
 
@@ -275,10 +266,6 @@ button.exec{
 </div>
 
 <div id="mobileControls" aria-label="Controlos de movimento">
-  <div class="move-stick" id="moveStick" aria-label="Joystick virtual">
-    <div class="move-stick-ring"><div class="move-stick-knob" id="moveStickKnob"></div></div>
-    <span class="stick-label">MOVER</span>
-  </div>
   <button class="mobile-forward" id="mobileForwardBtn" aria-label="Avançar">↑<small>AVANÇAR</small></button>
   <button class="mobile-inspect" id="mobileInspectBtn">INSPECCIONAR</button>
 </div>
@@ -982,7 +969,11 @@ input.addEventListener('keydown', e => {
 // Minimizar / expandir terminal
 document.querySelector('#termToggle').onclick = () => {
   const collapsed = terminalBox.classList.toggle('collapsed');
+  terminalBox.classList.toggle('expanded',!collapsed);
   document.querySelector('#termToggle').textContent = collapsed ? 'EXPANDIR' : 'MINIMIZAR';
+  const controls=document.querySelector('#mobileControls');
+  controls.style.display = isTouchDevice && collapsed ? 'block' : 'none';
+  if(!collapsed) input.focus({preventScroll:true});
 };
 
 // ===== CONTROLADORES DESKTOP & MOBILE =====
@@ -1001,39 +992,7 @@ configureInputMode();
 window.addEventListener('resize', configureInputMode);
 coarsePointerQuery.addEventListener?.('change', configureInputMode);
 
-const moveStick=document.querySelector('#moveStick');
-const moveStickKnob=document.querySelector('#moveStickKnob');
-let stickPointerId=null;
-function updateVirtualStick(event){
-  const rect=moveStick.getBoundingClientRect();
-  const centerX=rect.left+rect.width/2;
-  const centerY=rect.top+rect.height/2-8;
-  const maxRadius=Math.min(rect.width,rect.height-16)*.34;
-  let dx=event.clientX-centerX,dy=event.clientY-centerY;
-  const distance=Math.hypot(dx,dy);
-  if(distance>maxRadius){dx=dx/distance*maxRadius;dy=dy/distance*maxRadius;}
-  moveStickKnob.style.transform=`translate(${dx}px,${dy}px)`;
-  const nx=dx/maxRadius,ny=dy/maxRadius;
-  const deadZone=.18;
-  mobileMove.forward=ny < -deadZone ? Math.min(1,(-ny-deadZone)/(1-deadZone)) : 0;
-  mobileMove.back=ny > deadZone ? Math.min(1,(ny-deadZone)/(1-deadZone)) : 0;
-  mobileMove.left=nx < -deadZone ? Math.min(1,(-nx-deadZone)/(1-deadZone)) : 0;
-  mobileMove.right=nx > deadZone ? Math.min(1,(nx-deadZone)/(1-deadZone)) : 0;
-}
-function resetVirtualStick(){
-  stickPointerId=null;
-  moveStickKnob.style.transform='translate(0,0)';
-  mobileMove.forward=mobileMove.back=mobileMove.left=mobileMove.right=0;
-}
-moveStick.addEventListener('pointerdown',event=>{
-  event.preventDefault();stickPointerId=event.pointerId;
-  moveStick.setPointerCapture?.(event.pointerId);updateVirtualStick(event);
-});
-moveStick.addEventListener('pointermove',event=>{
-  if(event.pointerId!==stickPointerId)return;
-  event.preventDefault();updateVirtualStick(event);
-});
-['pointerup','pointercancel','lostpointercapture'].forEach(type=>moveStick.addEventListener(type,resetVirtualStick));
+mobileMove.back=mobileMove.left=mobileMove.right=0;
 const forwardButton=document.querySelector('#mobileForwardBtn');
 const pressForward=event=>{event.preventDefault();mobileMove.forward=1;forwardButton.setPointerCapture?.(event.pointerId);};
 const releaseForward=event=>{if(event)event.preventDefault();mobileMove.forward=0;};
