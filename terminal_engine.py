@@ -41,6 +41,17 @@ def _can_write(path: str, user: str) -> bool:
     return path == "/tmp" or path.startswith("/tmp/") or path == "/home/operator" or path.startswith("/home/operator/")
 
 
+def _can_enter(entry: dict[str, Any], user: str) -> bool:
+    if user == "root":
+        return True
+    mode = str(entry.get("mode", "0000"))
+    if len(mode) < 3 or not mode[-1].isdigit():
+        return False
+    if entry.get("owner") == user and len(mode) >= 3 and mode[-3].isdigit():
+        return (int(mode[-3]) & 1) != 0
+    return (int(mode[-1]) & 1) != 0
+
+
 def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: Any):
     """Aplica apenas operações permitidas e devolve (novo estado, erros)."""
     if not isinstance(operations, list):
@@ -66,6 +77,8 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 if kind == "change_directory":
                     if not existing or existing.get("type") != "directory":
                         raise ValueError(f"cd: '{path}': directório inexistente.")
+                    if not _can_enter(existing, current_user):
+                        raise ValueError(f"cd: '{path}': permissão negada.")
                     state["current_directory"] = path
                     cwd = path
                     continue
