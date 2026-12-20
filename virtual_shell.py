@@ -384,16 +384,16 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
             return "".join(x + "\n" for x in sorted(found)), 0
         if name == "groups":
             account = next((u for u in world.get("users", []) if u.get("username") == user), {})
-            return " ".join(account.get("groups", []) or [user]) + "\\n", 0
+            return " ".join(account.get("groups", []) or [user]) + "\n", 0
         if name == "free":
-            return "               total        used        free      shared  buff/cache   available\\nMem:         3072000      524288     2557712           0           0     2557712\\nSwap:        3145728           0     3145728\\n", 0
+            return "               total        used        free      shared  buff/cache   available\nMem:         3072000      524288     2557712           0           0     2557712\nSwap:        3145728           0     3145728\n", 0
         if name == "mount":
-            return "/dev/virtualfs on / type virtualfs (rw,relatime)\\nproc on /proc type proc (ro,nosuid,nodev)\\nsysfs on /sys type sysfs (ro,nosuid,nodev)\\ntmpfs on /tmp type tmpfs (rw,nosuid,nodev)\\n", 0
+            return "/dev/virtualfs on / type virtualfs (rw,relatime)\nproc on /proc type proc (ro,nosuid,nodev)\nsysfs on /sys type sysfs (ro,nosuid,nodev)\ntmpfs on /tmp type tmpfs (rw,nosuid,nodev)\n", 0
         if name == "tree":
             targets = [x for x in args if not x.startswith("-")]
             root = _path(targets[-1], cwd, state) if targets else cwd
             if not _entry(world, root):
-                return "tree: '" + root + "': No such file or directory\\n", 1
+                return "tree: '" + root + "': No such file or directory\n", 1
             rows = [root]
             def walk_tree(parent, prefix="", depth=0):
                 if depth >= 8:
@@ -407,7 +407,7 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
                     if child.get("type") == "directory":
                         walk_tree(posixpath.join(parent, child_name), prefix + ("    " if last else "│   "), depth + 1)
             walk_tree(root)
-            return "\\n".join(rows) + "\\n", 0
+            return "\n".join(rows) + "\n", 0
         if name == "stat":
             if not args:
                 return "stat: missing operand", 1
