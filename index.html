@@ -712,7 +712,7 @@ function rebuildGeneratedWorldGeometry(world) {
     });
   }
   const machines = world.network?.machines || [];
-  const rooms = (world.rooms || []).slice(0,4);
+  const rooms = (world.rooms || []).slice().sort((a,b) => Number(a.port)-Number(b.port)).slice(0,4);
   const makePart = (geometry, material, x, y, z) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x,y,z);
