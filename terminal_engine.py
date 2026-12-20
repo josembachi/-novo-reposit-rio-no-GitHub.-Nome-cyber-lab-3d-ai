@@ -16,8 +16,8 @@ ALLOWED_OPERATIONS = {
 def virtual_path(path: str, cwd: str) -> str:
     if not isinstance(path, str) or not path or "\x00" in path:
         raise ValueError("Caminho virtual inválido.")
-    if any(part == ".." for part in path.split("/")):
-        raise ValueError("Caminhos com '..' não são permitidos.")
+    # Caminhos relativos como .. fazem parte do comportamento normal de uma shell.
+    # normpath resolve-os dentro do filesystem virtual, sem acesso ao host.
     combined = path if path.startswith("/") else posixpath.join(cwd, path)
     result = posixpath.normpath(combined)
     if not result.startswith("/") or len(result) > 240:
@@ -68,6 +68,8 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
     """Aplica apenas operações permitidas e devolve (novo estado, erros)."""
     if not isinstance(operations, list):
         return state, ["A lista de operações da IA é inválida."]
+    if len(operations) > 100:
+        return state, ["Limite de 100 operações por comando excedido; nenhuma operação foi aplicada."]
     filesystem = world.setdefault("filesystem", [])
     current_user = str(state.get("current_user", "operator"))
     cwd = str(state.get("current_directory", "/"))
@@ -139,34 +141,52 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     if current_user != "root" and existing.get("owner") != current_user:
                         raise ValueError("Permissão negada.")
                     mode = str(op.get("mode", ""))
-                    if not mode.isdigit() or len(mode) not in (3, 4):
-                        raise ValueError("Modo chmod inválido.")
+                    if not re.fullmatch(r"[0-7]{3,4}", mode):
+                        raise ValueError("Modo chmod inválido; usa permissões octais como 0644 ou 0755.")
                     existing["mode"] = mode
                     continue
 
             if kind == "bootstrap_filesystem":
                 if state.get("history") or state.get("filesystem_bootstrapped"):
                     raise ValueError("O bootstrap inicial do sistema já foi utilizado.")
+                if any(entry.get("path") != "/" for entry in filesystem):
+                    raise ValueError("O bootstrap só é permitido quando o filesystem contém apenas '/'.")
                 entries = op.get("entries", [])
                 if not isinstance(entries, list) or not 1 <= len(entries) <= 100:
                     raise ValueError("Estrutura inicial inválida.")
+                prepared = []
+                incoming_paths = set()
                 for item in entries:
                     if not isinstance(item, dict):
                         raise ValueError("Entrada inicial inválida.")
                     path = str(item.get("path", ""))
-                    if not path.startswith("/") or ".." in path.split("/") or len(path) > 240:
+                    if not path.startswith("/") or "\\x00" in path or ".." in path.split("/") or len(path) > 240:
                         raise ValueError("Caminho inicial inválido.")
-                    if _find_entry(filesystem, path):
+                    path = posixpath.normpath(path)
+                    if path == "/":
                         continue
+                    if path in incoming_paths:
+                        raise ValueError("Caminho inicial repetido: " + path)
+                    incoming_paths.add(path)
+                    kind_entry = "directory" if item.get("type") == "directory" else "file"
+                    mode = str(item.get("mode", "0755" if kind_entry == "directory" else "0644"))
+                    if not re.fullmatch(r"[0-7]{3,4}", mode):
+                        raise ValueError("Permissões iniciais inválidas: " + path)
+                    prepared.append((path, kind_entry, item, mode))
+                # Ordenar por profundidade torna o bootstrap independente da ordem
+                # em que o modelo devolve as entradas.
+                prepared.sort(key=lambda row: (row[0].count("/"), row[0]))
+                for path, kind_entry, item, mode in prepared:
+                    if _find_entry(filesystem, path):
+                        raise ValueError("Caminho inicial já existente: " + path)
                     parent = _find_entry(filesystem, posixpath.dirname(path) or "/")
                     if not parent or parent.get("type") != "directory":
                         raise ValueError("Directório pai inicial inexistente: " + path)
-                    kind_entry = "directory" if item.get("type") == "directory" else "file"
                     filesystem.append({
                         "path": path, "type": kind_entry,
                         "owner": str(item.get("owner", "root"))[:64],
                         "group": str(item.get("group", "root"))[:64],
-                        "mode": str(item.get("mode", "0755" if kind_entry == "directory" else "0644"))[:4],
+                        "mode": mode,
                         "content": str(item.get("content", ""))[:100000]
                     })
                 state["filesystem_bootstrapped"] = True
@@ -273,10 +293,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                         str(entry.get("content", ""))
                     ):
                         continue
-                    mode = str(entry.get("mode", "0000"))
-                    readable = current_user == "root" or entry.get("owner") == current_user or (
-                        len(mode) >= 3 and mode[-1].isdigit() and (int(mode[-1]) & 4) != 0
-                    )
+                    readable = bool(_permission_bits(entry, current_user, world) & 4)
                     if readable:
                         accessible_match = True
                         break
@@ -297,7 +314,6 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
         except (ValueError, TypeError) as exc:
             errors.append(str(exc))
 
-    successful_operations = max(0, min(len(operations), 100) - len(errors))
-    if successful_operations:
-        state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + successful_operations
+    # A revisão é incrementada uma única vez pelo servidor após comparar
+    # o estado anterior e posterior da operação completa.
     return state, errors
