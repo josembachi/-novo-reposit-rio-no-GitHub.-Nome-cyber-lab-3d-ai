@@ -12,7 +12,7 @@ Simulador educativo de cibersegurança com um mundo 3D fictício, um servidor vi
 
 ## Como funciona o terminal
 
-O terminal utiliza `virtual_shell.py`, um terminal generativo conduzido pela CYBER AI. A IA interpreta os comandos, cria e altera o sistema operativo virtual e persiste as suas próprias decisões em SQLite. Não existe uma whitelist fixa de comandos nem uma árvore de pastas injectada pelo validador.
+O terminal principal utiliza a CYBER AI através de `call_virtual_terminal()` em `server.py`. A IA interpreta cada comando, propõe saída e operações estruturadas; `terminal_engine.py` valida e aplica essas operações exclusivamente ao mundo virtual, que é persistido em SQLite. `virtual_shell.py` é um interpretador determinístico legado, mantido para compatibilidade e testes, mas não é o executor do endpoint principal `/api/world/terminal`.
 
 O motor valida:
 - Maiúsculas/minúsculas nos nomes dos comandos (`ls` funciona; `LS` não é o mesmo executável).
@@ -23,7 +23,7 @@ O motor valida:
 
 ### Ambiente Linux virtual inicial
 
-O AI World Builder cria a hierarquia inicial, utilizadores, ficheiros de configuração, ferramentas e processos para cada mundo. O validador não acrescenta pastas nem ficheiros. A CYBER AI do terminal pode continuar a criar, alterar e remover elementos, e todas as decisões aceites ficam guardadas no estado persistente.
+O AI World Builder cria a hierarquia inicial, utilizadores, ficheiros de configuração, ferramentas e processos para cada mundo. A raiz `/` é um invariante estrutural: se a IA a omitir, o validador acrescenta apenas essa entrada mínima. O World Builder tem de criar a home de `operator` e todos os directórios-pai; caminhos duplicados, permissões inválidas e pais inexistentes são rejeitados. Se a primeira geração falhar na validação ou vier truncada, o servidor faz uma segunda tentativa de correcção antes de devolver erro. A CYBER AI do terminal pode continuar a criar, alterar e remover elementos, e todas as decisões aceites ficam guardadas no estado persistente.
 
 ### Terminal generativo
 
@@ -38,14 +38,14 @@ As operações são validadas pelo servidor e nunca são executadas no Android/K
 - Rede: `ip`, `ifconfig`, `ping`, `nmap`, `ss`, `netstat`.
 - Outros: `echo`, `printf`, `true`, `false`, `clear`, `help`, `man`, `sudo`, `sleep`, `open`, `unlock`, `tree`, `groups`, `free`, `mount`.
 
-**Limite actual:** esta versão implementa um subconjunto deliberado de Linux/Bash. Ainda não é uma implementação integral de Bash nem inclui todos os utilitários, expansões de variáveis, substituição de comandos, jobs, sinais, permissões POSIX completas ou todas as opções dos comandos. Os comandos não incluídos devolvem `command not found`. A compatibilidade será expandida com testes. Isto ainda não equivale a uma distribuição Linux integral: ferramentas não implementadas continuam a devolver `command not found`.
+**Limite actual:** o terminal principal é interpretado por um modelo de IA e não equivale a uma implementação integral de Bash nem a um kernel Linux. A qualidade e a consistência dependem do modelo, do contexto e das operações estruturadas suportadas pelo servidor. `virtual_shell.py` implementa apenas um subconjunto determinístico para compatibilidade/testes. Nenhum destes caminhos executa comandos no sistema anfitrião.
 
 ## Arquitectura
 
 - `server.py`: API HTTP, AI World Builder, persistência e integração do terminal/HELP.
 - `world_engine.py`: validação do mundo e armazenamento SQLite.
 - `terminal_engine.py`: validação de operações do mundo e regras de estado.
-- `virtual_shell.py`: interpretador determinístico legado, mantido para testes; o terminal principal é conduzido pela CYBER AI.
+- `virtual_shell.py`: interpretador determinístico legado, mantido para compatibilidade e testes; não é chamado pelo terminal principal.
 - `index.html`: interface 3D, controlos, terminal e painel HELP.
 - `tests/`: testes unitários da persistência, mundo, permissões e terminal.
 - `.github/workflows/python-checks.yml`: compilação Python, verificação de sintaxe JavaScript e testes automáticos.
