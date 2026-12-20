@@ -12,7 +12,7 @@ Simulador educativo de cibersegurança com um mundo 3D fictício, um servidor vi
 
 ## Como funciona o terminal
 
-O terminal utiliza `virtual_shell.py`, um interpretador determinístico. Isto é importante: as regras essenciais do terminal não dependem de a IA adivinhar se um comando está correcto.
+O terminal utiliza `virtual_shell.py`, um interpretador determinístico com filesystem Linux virtual inicializado e persistente. Isto é importante: as regras essenciais do terminal não dependem de a IA adivinhar se um comando está correcto.
 
 O motor valida:
 - Maiúsculas/minúsculas nos nomes dos comandos (`ls` funciona; `LS` não é o mesmo executável).
@@ -21,14 +21,14 @@ O motor valida:
 - Pipes (`|`), redireccionamentos (`>`, `>>`, `<`), sequência (`;`) e condições (`&&`, `||`).
 - Estado de processos, serviços, portas e máquinas do mundo virtual.
 
-### Comandos implementados nesta versão
+### Ambiente Linux virtual inicial\n\nCada mundo recebe uma hierarquia de directórios Linux (incluindo `/bin`, `/etc`, `/home`, `/proc`, `/usr`, `/var` e outros), pastas pessoais em `/home/operator` (Desktop, Documents, Downloads, Pictures, projects, etc.) e ficheiros-base como `/etc/os-release`, `/etc/hosts`, `.bashrc` e `.profile`. A migração acrescenta apenas entradas em falta e preserva os ficheiros já existentes nos mundos guardados.\n\n### Comandos implementados nesta versão
 
 - Ficheiros: `ls`, `cat`, `touch`, `mkdir`, `rm`, `rmdir`, `cd`, `chmod`, `head`, `tail`, `wc`, `grep`, `find`, `stat`, `file`.
 - Sistema: `pwd`, `whoami`, `id`, `hostname`, `uname`, `ps`, `history`, `which`, `env`, `date`, `df`, `du`.
 - Rede: `ip`, `ifconfig`, `ping`, `nmap`, `ss`, `netstat`.
-- Outros: `echo`, `printf`, `true`, `false`, `clear`, `help`, `man`, `sudo`, `sleep`, `open`, `unlock`.
+- Outros: `echo`, `printf`, `true`, `false`, `clear`, `help`, `man`, `sudo`, `sleep`, `open`, `unlock`, `tree`, `groups`, `free`, `mount`.
 
-**Limite actual:** esta versão implementa um subconjunto deliberado de Linux/Bash. Ainda não é uma implementação integral de Bash nem inclui todos os utilitários, expansões de variáveis, substituição de comandos, jobs, sinais, permissões POSIX completas ou todas as opções dos comandos. Os comandos não incluídos devolvem `command not found`. A compatibilidade será expandida com testes.
+**Limite actual:** esta versão implementa um subconjunto deliberado de Linux/Bash. Ainda não é uma implementação integral de Bash nem inclui todos os utilitários, expansões de variáveis, substituição de comandos, jobs, sinais, permissões POSIX completas ou todas as opções dos comandos. Os comandos não incluídos devolvem `command not found`. A compatibilidade será expandida com testes. Isto ainda não equivale a uma distribuição Linux integral: ferramentas não implementadas continuam a devolver `command not found`.
 
 ## Arquitectura
 
