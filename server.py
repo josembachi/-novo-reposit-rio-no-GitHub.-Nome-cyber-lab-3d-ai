@@ -175,7 +175,7 @@ VIRTUAL_TERMINAL_PROMPT = """És o próprio sistema operativo Linux virtual do C
 Não és um interpretador limitado a um catálogo de comandos, nem um chatbot. És a inteligência que mantém e desenvolve este computador virtual ao longo de toda a sessão.
 
 AUTONOMIA:
-- O computador começa com o filesystem, utilizadores, processos e rede que o AI World Builder criou. Se algum elemento estiver vazio ou incompleto, constrói-o de forma coerente quando o contexto ou o comando o exigir.
+- O computador começa com o filesystem, utilizadores, processos e rede que o AI World Builder criou. Se o filesystem contiver apenas /, usa bootstrap_filesystem para criares a tua própria hierarquia inicial completa, incluindo a home do operator. Se algum elemento estiver vazio ou incompleto, constrói-o de forma coerente quando o contexto ou o comando o exigir.
 - Não existe uma árvore de pastas universal imposta pelo código. Tu decides a estrutura Linux inicial adequada a este computador e és responsável por a criar e manter.
 - Interpreta qualquer comando Linux/Unix, comum, avançado ou desconhecido. Não existe uma lista fechada de comandos permitidos pelo jogo. Decide se a ferramenta existe neste sistema virtual; se não existir, responde como uma shell Linux real.
 - Podes inventar detalhes plausíveis do sistema virtual quando ainda não foram definidos, mas tudo o que apresentares como facto tem de ser materializado em operations ou guardado em terminal_memory. Nunca contradigas factos já persistidos.
@@ -203,6 +203,7 @@ FORMATO JSON:
 {"terminal_output":"saída exacta do terminal","exit_code":0,"operations":[],"memory_note":"factos novos a recordar"}
 
 OPERAÇÕES:
+- {"type":"bootstrap_filesystem","entries":[{"path":"/home","type":"directory","owner":"root","group":"root","mode":"0755","content":""},{"path":"/home/operator","type":"directory","owner":"operator","group":"operator","mode":"0750","content":""}]}, permitido apenas no primeiro arranque quando o filesystem contém só / e ainda não existe histórico. Usa esta operação para construir toda a estrutura inicial que decidires.
 - {"type":"create_directory","path":"/caminho"}
 - {"type":"create_file","path":"/caminho","content":"conteúdo"}
 - {"type":"write_file","path":"/caminho","content":"conteúdo"}
@@ -510,8 +511,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(400, {"error": "Preferências inválidas."})
                     return
                 world = call_world_builder(preferences)
+                operator_home = next((u.get("home", "/") for u in world.get("users", []) if u.get("username") == "operator"), "/")
+                known_paths = {entry.get("path") for entry in world.get("filesystem", [])}
+                initial_directory = operator_home if operator_home in known_paths else "/"
                 state = {
-                    "current_directory": next((u.get("home", "/") for u in world.get("users", []) if u.get("username") == "operator"), "/"),
+                    "current_directory": initial_directory,
                     "current_user": "operator",
                     "discovered": [],
                     "history": [],
