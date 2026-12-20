@@ -242,6 +242,10 @@ button.exec{
       <li><b>Terminal IA</b>: comandos Linux simulados, interpretados contra o mundo criado para esta missão</li>
       <li><b>Setas ↑ / ↓</b> no terminal: histórico de comandos</li>
     </ul>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">CONTINUAR UM MUNDO GUARDADO</label>
+    <select id="savedWorlds" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
+      <option value="">Criar um mundo novo com IA</option>
+    </select>
     <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">DIFICULDADE</label>
     <select id="worldDifficulty" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
       <option value="easy">Fácil</option><option value="intermediate" selected>Intermédia</option><option value="hard">Difícil</option><option value="expert">Especialista</option>
@@ -691,6 +695,22 @@ function showServiceInterface(port, reason='Acesso ao serviço autorizado pela m
 }
 document.querySelector('#serviceClose').onclick = () => document.querySelector('#serviceOverlay').style.display='none';
 
+async function loadSavedWorlds() {
+  const select = document.querySelector('#savedWorlds');
+  if(!select) return;
+  try {
+    const response = await fetch('/api/world/list');
+    const data = await response.json();
+    if(!response.ok) return;
+    for(const world of (data.worlds || [])) {
+      const option = document.createElement('option');
+      option.value = world.world_id;
+      option.textContent = world.name + ' · ' + world.world_id;
+      select.appendChild(option);
+    }
+  } catch(_) {}
+}
+
 async function checkAI(){
   try{const r=await fetch('/api/health');const d=await r.json();aiAvailable=!!d.configured;const el=document.querySelector('#aiStatus');el.textContent=aiAvailable?'IA TERMINAL: PRONTA':'IA TERMINAL: CONFIGURAR';el.style.color=aiAvailable?'var(--green)':'var(--amber)';}
   catch(_){const el=document.querySelector('#aiStatus');el.textContent='IA TERMINAL: SERVIDOR OFF';el.style.color='var(--red)';}
@@ -904,19 +924,28 @@ document.querySelector('#start').onclick = async () => {
   status.textContent = 'A gerar máquinas, serviços, salas, ficheiros, pistas e missão. Isto pode demorar alguns segundos.';
   status.style.color = 'var(--amber)';
   try {
-    const response = await fetch('/api/world/create', {
-      method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({preferences:{
-        difficulty:document.querySelector('#worldDifficulty').value,
-        environment:document.querySelector('#worldEnvironment').value,
-        mission:document.querySelector('#worldMission').value.trim(),
-        language:'Português de Portugal',
-        renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
-      }})
-    });
-    const data = await response.json();
-    if(!response.ok) throw new Error(data.error || 'Não foi possível criar o mundo.');
+    const savedWorldId = document.querySelector('#savedWorlds').value;
+    let response, data;
+    if(savedWorldId) {
+      status.textContent = 'A carregar o mundo guardado e o seu estado persistente…';
+      response = await fetch('/api/world?world_id=' + encodeURIComponent(savedWorldId));
+      data = await response.json();
+      if(!response.ok) throw new Error(data.error || 'Não foi possível carregar o mundo guardado.');
+    } else {
+      response = await fetch('/api/world/create', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({preferences:{
+          difficulty:document.querySelector('#worldDifficulty').value,
+          environment:document.querySelector('#worldEnvironment').value,
+          mission:document.querySelector('#worldMission').value.trim(),
+          language:'Português de Portugal',
+          renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
+        }})
+      });
+      data = await response.json();
+      if(!response.ok) throw new Error(data.error || 'Não foi possível criar o mundo.');
+    }
     activeWorldId = data.world?.world_id;
     if(!activeWorldId) throw new Error('A IA não devolveu um identificador de mundo.');
     activeWorldRecord = data;
@@ -1113,6 +1142,7 @@ window.addEventListener('resize', () => {
 
 updateMissionHUD();
 checkAI();
+loadSavedWorlds();
 animate();
 </script>
 </body>
