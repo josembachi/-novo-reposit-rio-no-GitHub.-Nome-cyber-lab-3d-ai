@@ -154,8 +154,16 @@ def validate_world(spec: Any) -> dict[str, Any]:
             "content": str(entry.get("content") or "")[:MAX_TEXT]
         })
     paths = {f["path"] for f in files}
-    if "/" not in paths:
-        files.insert(0, {"path": "/", "type": "directory", "owner": "root", "group": "root", "mode": "0755", "content": ""})
+    required_dirs = [
+        ("/", "root", "root", "0755"),
+        ("/home", "root", "root", "0755"),
+        ("/home/operator", "operator", "audit", "0750"),
+        ("/tmp", "root", "root", "1777")
+    ]
+    for required_path, owner, group, mode in required_dirs:
+        if required_path not in paths:
+            files.append({"path": required_path, "type": "directory", "owner": owner, "group": group, "mode": mode, "content": ""})
+            paths.add(required_path)
 
     users = []
     for user in (spec.get("users") or [])[:128]:
@@ -166,6 +174,9 @@ def validate_world(spec: Any) -> dict[str, Any]:
                 "home": str(user.get("home") or f"/home/{user['username']}")[:240],
                 "shell": str(user.get("shell") or "/bin/bash")[:80]
             })
+    if not any(user["username"] == "operator" for user in users):
+        users.append({"username": "operator", "groups": ["audit"], "home": "/home/operator", "shell": "/bin/bash"})
+
     processes = []
     for i, proc in enumerate((spec.get("processes") or [])[:256]):
         if isinstance(proc, dict):
