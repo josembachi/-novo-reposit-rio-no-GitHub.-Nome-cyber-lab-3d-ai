@@ -105,5 +105,83 @@ class WorldEngineTests(unittest.TestCase):
         self.assertTrue(errors)
 
 
+
+class VirtualShellTests(unittest.TestCase):
+    def setUp(self):
+        self.world = validate_world(default_world())
+        self.state = {"current_directory": "/home/operator", "current_user": "operator", "history": []}
+
+    def run_cmd(self, command):
+        from virtual_shell import execute_virtual_command
+        return execute_virtual_command(command, self.world, self.state)
+
+    def test_command_names_are_case_sensitive(self):
+        result = self.run_cmd("LS")
+        self.assertEqual(result["exit_code"], 127)
+        self.assertIn("LS: command not found", result["terminal_output"])
+        self.assertEqual(self.run_cmd("ls")["exit_code"], 0)
+
+    def test_pwd_and_cd_parent(self):
+        self.assertEqual(self.run_cmd("pwd")["terminal_output"].strip(), "/home/operator")
+        self.assertEqual(self.run_cmd("cd ..")["exit_code"], 0)
+        self.assertEqual(self.run_cmd("pwd")["terminal_output"].strip(), "/home")
+
+    def test_file_create_redirect_and_cat(self):
+        self.assertEqual(self.run_cmd("echo laboratorio > nota.txt")["exit_code"], 0)
+        result = self.run_cmd("cat nota.txt")
+        self.assertEqual(result["terminal_output"], "laboratorio\n")
+
+    def test_append_redirection(self):
+        self.run_cmd("echo primeira > log.txt")
+        self.run_cmd("echo segunda >> log.txt")
+        self.assertEqual(self.run_cmd("cat log.txt")["terminal_output"], "primeira\nsegunda\n")
+
+    def test_pipeline_grep_and_wc(self):
+        result = self.run_cmd("echo alpha beta | grep beta")
+        self.assertEqual(result["exit_code"], 0)
+        self.assertIn("alpha beta", result["terminal_output"])
+
+    def test_and_or_operators(self):
+        result = self.run_cmd("false && echo nao || echo sim")
+        self.assertEqual(result["terminal_output"].strip(), "sim")
+
+    def test_unmatched_quote_is_syntax_error(self):
+        result = self.run_cmd('echo "texto')
+        self.assertEqual(result["exit_code"], 2)
+        self.assertIn("unexpected EOF", result["terminal_output"])
+
+    def test_ping_uses_only_virtual_network(self):
+        result = self.run_cmd("ping -c 2 10.10.10.5")
+        self.assertEqual(result["exit_code"], 0)
+        self.assertIn("2 packets transmitted, 2 received", result["terminal_output"])
+        missing = self.run_cmd("ping -c 1 192.0.2.99")
+        self.assertNotEqual(missing["exit_code"], 0)
+
+    def test_nmap_reports_virtual_services(self):
+        result = self.run_cmd("nmap -p 22,80 10.10.10.5")
+        self.assertEqual(result["exit_code"], 0)
+        self.assertIn("22/tcp", result["terminal_output"])
+        self.assertIn("80/tcp", result["terminal_output"])
+
+    def test_permissions_are_enforced(self):
+        result = self.run_cmd("cat /root/secret.txt")
+        self.assertNotEqual(result["exit_code"], 0)
+        self.assertIn("No such file", result["terminal_output"])
+
+    def test_unknown_command_returns_bash_127(self):
+        result = self.run_cmd("definitely-not-a-command")
+        self.assertEqual(result["exit_code"], 127)
+
+    def test_invalid_operator_syntax(self):
+        result = self.run_cmd("echo test |")
+        self.assertEqual(result["exit_code"], 2)
+
+    def test_mkdir_touch_rm(self):
+        self.assertEqual(self.run_cmd("mkdir project")["exit_code"], 0)
+        self.assertEqual(self.run_cmd("touch project/a.txt")["exit_code"], 0)
+        self.assertEqual(self.run_cmd("rm project/a.txt")["exit_code"], 0)
+        self.assertIsNone(next((x for x in self.world["filesystem"] if x["path"] == "/home/operator/project/a.txt"), None))
+
+
 if __name__ == "__main__":
     unittest.main()
