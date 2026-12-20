@@ -63,34 +63,32 @@ canvas{display:block}
   display:none;pointer-events:none;white-space:nowrap
 }
 .terminal{
-  position:fixed;z-index:6;left:12px;right:12px;bottom:12px;height:184px;
+  position:fixed;z-index:10;left:12px;right:12px;bottom:12px;height:220px;
   border-radius:12px;display:flex;flex-direction:column;pointer-events:auto;overflow:hidden;
-  transition:height .22s ease
+  transition:height .22s ease;min-height:0
 }
-.terminal.collapsed{height:34px}
+.terminal.collapsed{height:38px}
 .term-head{
-  height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
-  padding:0 12px;background:#0a1b2b;border-bottom:1px solid #214253;
-  font-size:10px;letter-spacing:1.4px;color:var(--cyan);font-weight:700
+  min-height:38px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:6px;padding:5px 10px;background:#0a1b2b;border-bottom:1px solid #214253;
+  font-size:10px;letter-spacing:.7px;color:var(--cyan);font-weight:700
 }
-.term-head-actions{display:flex;gap:8px;align-items:center}
+.term-head-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .term-toggle{
   background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:6px;
-  padding:3px 9px;font-size:10px;font-weight:700;cursor:pointer
+  padding:5px 8px;font-size:10px;font-weight:700;cursor:pointer
 }
 #output{
-  padding:8px 12px;overflow:auto;flex:1;
-  font:12px/1.48 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c5e5ee;white-space:pre-wrap
+  padding:9px 12px;overflow:auto;overflow-wrap:anywhere;flex:1;min-height:0;
+  font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#c5e5ee;white-space:pre-wrap;
+  overscroll-behavior:contain
 }
-.line{margin:0 0 2.5px}
+.line{margin:0 0 3px}
 .good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}.cyan{color:var(--cyan)}.dim{color:var(--muted)}
-.inputrow{display:flex;align-items:center;border-top:1px solid #1b3a4b;padding:6px 10px;gap:8px;background:rgba(4,12,20,.65)}
-.prompt{color:var(--green);font:12px monospace;white-space:nowrap}
-#command{background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:13px monospace;min-width:0}
-button.exec{
-  background:#0d3444;color:var(--cyan);border:1px solid #26758b;border-radius:7px;
-  padding:6px 11px;font-weight:700;cursor:pointer;font-size:11px
-}
+.inputrow{display:flex;align-items:flex-end;gap:7px;padding:7px 10px 9px;background:rgba(4,12,20,.45);min-height:48px;flex-shrink:0}
+.prompt{color:var(--green);font:11px monospace;white-space:nowrap;flex-shrink:0}
+#command{display:block;background:transparent;border:0;outline:0;color:#eaffff;flex:1;font:15px/1.35 ui-monospace,monospace;min-width:0;width:0;min-height:28px;max-height:28vh;resize:none;overflow-y:auto;overflow-wrap:anywhere;white-space:pre-wrap;word-break:break-word;padding:4px 0}
+button.exec{background:transparent;color:var(--cyan);border:1px solid #26758b;border-radius:7px;padding:7px 10px;font-weight:700;cursor:pointer;font-size:10px;min-height:36px;flex-shrink:0}
 #doorPanel{
   position:fixed;z-index:7;display:none;left:12px;top:186px;width:min(300px,62vw);
   padding:13px 14px;border-radius:10px;pointer-events:auto
@@ -105,10 +103,15 @@ button.exec{
 .overlay{
   position:fixed;z-index:20;inset:0;
   background:radial-gradient(ellipse at center,rgba(14,42,58,.9),rgba(2,7,13,.97));
-  display:flex;align-items:center;justify-content:center;padding:18px
+  display:flex;align-items:flex-start;justify-content:center;padding:18px;
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  touch-action:pan-y
 }
 .dialog{
-  width:min(590px,100%);background:#071522;border:1px solid #2b8398;border-radius:16px;
+  width:min(590px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;margin:auto;
+  background:#071522;border:1px solid #2b8398;border-radius:16px;
   padding:24px;box-shadow:0 0 80px rgba(0,217,255,.18)
 }
 .dialog h1{margin:0 0 6px;color:var(--cyan);letter-spacing:3px;font-size:clamp(24px,6vw,38px)}
@@ -148,22 +151,66 @@ button.exec{
 }
 @media(max-width:640px){
   .radar-wrap{display:none}
-  .brand{font-size:12px;padding:7px 10px}
-  .status{font-size:10px;padding:6px 8px}
-  .mission{top:62px;width:min(240px,64vw);font-size:11px}
-  #doorPanel{top:auto;bottom:264px;left:12px;right:12px;width:auto}
-  .hint{bottom:264px;font-size:11px}
-  .terminal{height:186px}
-  .dpad{bottom:206px}
-  .mobile-inspect{bottom:206px}
+  .top{top:8px;left:8px;right:8px;align-items:flex-start}
+  .brand{font-size:11px;padding:7px 9px;max-width:46vw;letter-spacing:1px;line-height:1.25}
+  .brand small{font-size:7px;letter-spacing:.8px}
+  .top-right{max-width:51vw;gap:5px}
+  .top-actions{gap:5px;justify-content:flex-end}
+  .icon-btn,.status,.ai-status{font-size:8px;padding:5px 6px;letter-spacing:0}
+  .mission{top:82px;left:8px;width:calc(100vw - 16px);max-width:none;padding:8px 10px;font-size:10px;line-height:1.3}
+  .mission-title{gap:8px;margin-bottom:3px}
+  .mission b,.mission .xp{font-size:9px}
+  #objective{display:none}
+  .progress-bar{margin-top:5px}
+  #doorPanel{top:auto;bottom:285px;left:10px;right:10px;width:auto}
+  .hint{bottom:270px;font-size:10px}
+  .terminal{left:8px;right:8px;bottom:7px;height:250px;border-radius:14px}
+  .terminal.collapsed{height:40px}
+  .terminal.expanded{height:70dvh;max-height:70dvh;bottom:7px}
+  .terminal.expanded #output{min-height:0}
+  .terminal.expanded + .overlay{display:none}
+  .term-head{min-height:48px;padding:5px 7px;letter-spacing:.3px;font-size:9px}
+  .term-head>span{max-width:100%;font-size:8px}
+  .term-head-actions{gap:4px}
+  .term-toggle{padding:5px 6px;font-size:9px}
+  #flagsHud{font-size:9px}
+  #output{font-size:12px;line-height:1.45;padding:8px 10px}
+  .inputrow{min-height:48px;padding:6px 8px;gap:5px}
+  .prompt{font-size:9px;letter-spacing:-.4px}
+  #command{font-size:16px;max-height:24vh}
+  button.exec{min-height:36px;padding:7px 8px;font-size:9px}
 }
+
+/* Controlos adaptativos: joystick de movimento + arrastar para orientar a câmara */
+#mobileControls{position:fixed;z-index:9;inset:0;display:none;pointer-events:none}
+.mobile-forward{position:fixed;left:22px;bottom:270px;width:72px;height:72px;border-radius:50%;border:2px solid #43dff4;background:rgba(8,45,63,.94);color:var(--cyan);font-size:27px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:auto;touch-action:none;box-shadow:0 0 20px rgba(0,190,230,.18)}
+.mobile-forward small{font-size:8px;letter-spacing:.5px}
+.mobile-inspect{position:fixed;right:14px;bottom:282px;height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--cyan);background:rgba(8,34,50,.92);color:var(--cyan);font-weight:800;font-size:10px;letter-spacing:.5px;pointer-events:auto;touch-action:manipulation}
+#mobileControls button{user-select:none;-webkit-user-select:none}
+@media (hover:hover) and (pointer:fine) and (min-width:761px){
+  #mobileControls{display:none!important}
+  .hint{bottom:210px}
+  .terminal{height:220px}
+}
+@media (hover:none) and (pointer:coarse), (max-width:760px){
+  html,body{overscroll-behavior:none}
+  #mobileControls{display:block}
+  .mobile-forward{left:14px;bottom:270px;width:64px;height:64px}
+  .mobile-inspect{right:12px;bottom:278px}
+}
+@media(max-width:390px){
+  .mobile-forward{left:10px;bottom:265px;width:58px;height:58px}
+  .mobile-inspect{right:9px;bottom:274px;padding:0 9px;font-size:9px}
+  .terminal{height:244px}
+}
+
 </style>
 </head>
 <body>
 <div id="game"></div>
 
 <div class="hud top">
-  <div class="brand">CYBER LAB 3D<small>SIMULADOR DE PENTEST · ALVO 10.10.10.5</small></div>
+  <div class="brand">CYBER LAB 3D<small>SIMULADOR DE CIBERSEGURANÇA · MUNDO GERADO POR IA</small></div>
   <div class="top-right">
     <div class="top-actions">
       <button class="icon-btn" id="audioBtn" title="Ativar/Desativar som">🔊 SOM: ON</button>
@@ -197,6 +244,20 @@ button.exec{
   </div>
 </div>
 
+
+<div id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="position:fixed;z-index:30;inset:0;background:rgba(1,7,13,.82);display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(8px)">
+  <section style="width:min(560px,100%);max-height:82vh;overflow:auto;background:#071522;border:1px solid #4deaff;border-radius:14px;padding:18px;box-shadow:0 0 55px rgba(77,234,255,.2);pointer-events:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h2 id="helpTitle" style="margin:0;color:#4deaff;font-size:17px">HELP · ASSISTENTE DE MISSÃO</h2>
+      <button class="term-toggle" id="helpClose">FECHAR ×</button>
+    </div>
+    <p id="helpStatus" style="color:#8ca8ba;font-size:12px">A analisar o estado do laboratório…</p>
+    <div id="helpContent" style="color:#d8edf4;font-size:13px;line-height:1.6;white-space:pre-wrap"></div>
+    <div id="helpHint" style="margin-top:12px;padding:10px;border:1px solid rgba(77,234,255,.25);border-radius:8px;color:#57ff9b;font-size:12px;display:none"></div>
+    <button id="useHelpCommand" style="display:none;margin-top:12px;background:#0d3444;color:#4deaff;border:1px solid #26758b;border-radius:7px;padding:8px 11px;font-weight:700">COPIAR COMANDO PARA O TERMINAL</button>
+  </section>
+</div>
+
 <div id="serviceOverlay" role="dialog" aria-modal="true" aria-label="Interface do serviço">
   <div class="service-window">
     <div class="service-head"><strong id="serviceTitle">SERVIÇO</strong><button class="term-toggle" id="serviceClose">FECHAR ×</button></div>
@@ -204,29 +265,26 @@ button.exec{
   </div>
 </div>
 
-<div id="mobileControls">
-  <div class="dpad">
-    <span></span><button data-dir="forward">↑</button><span></span>
-    <button data-dir="left">←</button><button data-dir="back">↓</button><button data-dir="right">→</button>
-  </div>
+<div id="mobileControls" aria-label="Controlos de movimento">
+  <button class="mobile-forward" id="mobileForwardBtn" aria-label="Avançar">↑<small>AVANÇAR</small></button>
   <button class="mobile-inspect" id="mobileInspectBtn">INSPECCIONAR</button>
 </div>
 
 <div class="terminal" id="terminalBox">
   <div class="term-head">
-    <span>TERMINAL DE LABORATÓRIO · operator@cyberlab</span>
+    <span>TERMINAL · KALI</span>
     <div class="term-head-actions">
       <span id="flagsHud" style="color:var(--green)">FLAGS: 0/4</span>
+      <button class="term-toggle" id="helpBtn" title="Pedir ajuda à IA">HELP ?</button>
       <button class="term-toggle" id="termToggle">MINIMIZAR</button>
     </div>
   </div>
   <div id="output">
-    <div class="line good">CYBER LAB 3D v2.0 — laboratório de treino iniciado.</div>
-    <div class="line dim">Escreve "help" para ver todos os comandos. Tudo aqui é simulação local e segura.</div>
+    <div class="line good">KALI TERMINAL — pronto.</div>
   </div>
   <form class="inputrow" id="form">
-    <span class="prompt">operator@cyberlab:~$</span>
-    <input id="command" autocomplete="off" spellcheck="false" placeholder="introduz um comando (ex: nmap -sV 10.10.10.5)..." aria-label="Comando">
+    <span class="prompt">kali:~$</span>
+    <textarea id="command" rows="1" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escreve um comando..." aria-label="Comando"></textarea>
     <button class="exec" type="submit">EXECUTAR</button>
   </form>
 </div>
@@ -235,15 +293,29 @@ button.exec{
   <div class="dialog">
     <h1>CYBER LAB 3D</h1>
     <div class="sub">EDIÇÃO 2.0 · SALAS INTERATIVAS & MISSÕES</div>
-    <p>Explora um corredor de servidores em primeira pessoa, analisa serviços, abre portas animadas em 3D e entra nas salas interiores para encontrar pistas e flags.</p>
+    <p>A própria IA vai construir um mundo fictício exclusivo para esta missão. O mundo gerado alimenta o cenário 3D, os serviços, as salas e o sistema de ficheiros. A IA é o terminal: escreve comandos e ela responde apenas com o estado real do mundo virtual.</p>
     <ul>
       <li><b>W, A, S, D / Setas</b>: mover · <b>Rato / Toque</b>: olhar em redor</li>
       <li><b>E</b>: inspeccionar porta ou terminal dentro da sala</li>
-      <li><b>Terminal</b>: <code>nmap</code>, <code>open</code>, <code>ls</code>, <code>cat</code>, <code>unlock 3306 &lt;codigo&gt;</code></li>
+      <li><b>Terminal IA</b>: comandos Linux simulados, interpretados contra o mundo criado para esta missão</li>
       <li><b>Setas ↑ / ↓</b> no terminal: histórico de comandos</li>
     </ul>
-    <p class="controls">Todos os endereços IP, códigos e vulnerabilidades são fictícios para aprendizagem offline.</p>
-    <button id="start">ENTRAR NO LABORATÓRIO</button>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">CONTINUAR UM MUNDO GUARDADO</label>
+    <select id="savedWorlds" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
+      <option value="">Criar um mundo novo com IA</option>
+    </select>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">DIFICULDADE</label>
+    <select id="worldDifficulty" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
+      <option value="easy">Fácil</option><option value="intermediate" selected>Intermédia</option><option value="hard">Difícil</option><option value="expert">Especialista</option>
+    </select>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">TIPO DE AMBIENTE</label>
+    <select id="worldEnvironment" style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px">
+      <option value="rede empresarial">Rede empresarial</option><option value="centro de dados">Centro de dados</option><option value="laboratório industrial">Laboratório industrial</option><option value="ambiente web">Infra-estrutura web</option><option value="ambiente livre">Surpresa da IA</option>
+    </select>
+    <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">MISSÃO / DESCRIÇÃO (OPCIONAL)</label>
+    <textarea id="worldMission" rows="2" placeholder="Ex.: investigar uma rede, encontrar uma configuração exposta e recuperar uma prova..." style="width:100%;padding:10px;background:#0b2637;color:#eaffff;border:1px solid #26758b;border-radius:8px;resize:vertical"></textarea>
+    <p id="worldCreateStatus" class="controls">A IA irá gerar quatro serviços e quatro salas ligadas ao cenário 3D. A chave de API tem de estar configurada no servidor.</p>
+    <button id="start">CRIAR MUNDO COM IA</button>
   </div>
 </div>
 
@@ -270,10 +342,15 @@ let mysqlUnlocked = false;
 const missionState = { id:'MISSION-01', title:'Reconhecimento e investigação do servidor', objective:'Identificar os serviços, investigar o servidor HTTP, encontrar o código de acesso e obter a flag final da base de dados.', phase:'reconhecimento', rules:['Usar apenas o alvo fictício 10.10.10.5.','Não inventar portas, resultados de scan, códigos ou flags.','A base de dados 3306 só pode ser desbloqueada com DB-9942, encontrado na sala HTTP.','A IA pode orientar e alterar a apresentação do laboratório, mas não pode atribuir descobertas ao jogador.'], discovered:[], completed:[] };
 let aiBusy = false;
 let aiAvailable = false;
+let activeWorldId = null;
+let activeWorldRecord = null;
 let scanTimers = [];
 const cmdHistory = [];
 let histIndex = -1;
 const mobileMove = {};
+let autoTravelTarget = null;
+let autoTravelLastPosition = null;
+let autoTravelStall = 0;
 
 // ===== ÁUDIO SINTETIZADO (WEB AUDIO API) =====
 function initAudio(){
@@ -315,6 +392,8 @@ document.querySelector('#audioBtn').onclick = () => {
 
 // ===== CENA THREE.JS =====
 const scene = new THREE.Scene();
+const generatedWorldGroup = new THREE.Group();
+scene.add(generatedWorldGroup);
 scene.background = new THREE.Color(0x030911);
 scene.fog = new THREE.FogExp2(0x030911, 0.028);
 
@@ -616,14 +695,7 @@ function updateMissionHUD(){
 }
 
 function collectEvidence(d){
-  if(!foundFlags.has(d.flag)){
-    foundFlags.add(d.flag);
-    xp += d.port === 3306 ? 250 : 100;
-    sfx.ok();
-    toast(`Flag capturada: ${d.flag}`);
-    log(`[FLAG] ${d.flag} (+${d.port === 3306 ? 250 : 100} XP)`, 'good');
-    updateMissionHUD();
-  }
+  log(`Evidência visualizada: ${d.file}. Para ler e validar o conteúdo real, usa cat no terminal IA.`, 'cyan');
 }
 
 // ===== PAINEL DE INSPEÇÃO =====
@@ -659,300 +731,420 @@ document.querySelector('#inspectClose').onclick = () => {
   document.querySelector('#doorPanel').style.display = 'none';
 };
 
-// ===== INTERFACE DINÂMICA DOS SERVIÇOS =====
-function showServiceInterface(port, reason='Acesso ao serviço autorizado pela missão.'){
-  const d = doorData.find(x => x.port === Number(port));
-  if(!d || !d.isOpen){ log('A interface não pode ser apresentada: a sala não está aberta.', 'warn'); return; }
-  const overlay = document.querySelector('#serviceOverlay');
-  const body = document.querySelector('#serviceBody');
-  document.querySelector('#serviceTitle').textContent = `${d.port}/TCP · ${d.service} · AMBIENTE SIMULADO`;
-  body.replaceChildren();
-  const heading = document.createElement('h2'); heading.textContent = d.service === 'HTTP' ? 'Servidor Web de Treino' : `Serviço ${d.service}`;
-  const intro = document.createElement('p'); intro.textContent = `${d.desc} ${reason}`;
-  body.append(heading,intro);
-  const grid = document.createElement('div'); grid.className = 'service-grid';
-  const cards = d.port === 80 ? [
-    ['Página inicial','Portal interno de demonstração · cyberlab.local'],
-    ['Tecnologia','HTTP · servidor fictício · ambiente de treino'],
-    ['Directório /backup','Ficheiro disponível: backup_config.txt'],
-    ['Próximo passo','Investiga o ficheiro de configuração através do terminal: ls e cat backup_config.txt']
-  ] : d.port === 22 ? [['Acesso SSH','Autenticação simulada por chave.'],['Evidência',d.file],['Próximo passo','Inspecciona a consola da sala e procura pistas.']] : d.port === 443 ? [['TLS','Certificado fictício TLS 1.3.'],['Evidência',d.file],['Próximo passo','Consulta os detalhes do certificado na consola.']] : [['Base de dados','MySQL de laboratório.'],['Estado',mysqlUnlocked ? 'Desbloqueada' : 'Acesso condicionado'],['Evidência',d.file]];
-  for(const [name,value] of cards){ const card=document.createElement('div'); card.className='service-card'; const b=document.createElement('b'); b.textContent=name; const span=document.createElement('span'); span.textContent=value; card.append(b,span); grid.append(card); }
-  body.append(grid);
-  overlay.style.display='flex';
-  log(`Interface dinâmica do serviço ${d.port}/${d.service} apresentada.`, 'good');
-}
-document.querySelector('#serviceClose').onclick = () => document.querySelector('#serviceOverlay').style.display='none';
-
-function getGameContext(){
-  return {
-    mission: {...missionState},
-    recentCommands: cmdHistory.slice(-10),
-    player: {position:{x:Number(camera.position.x.toFixed(2)),y:Number(camera.position.y.toFixed(2)),z:Number(camera.position.z.toFixed(2))},nearby:nearTarget ? {type:nearTarget.type,port:nearTarget.door.port} : null},
-    world: {target:'10.10.10.5 (fictício)', doors:doorData.map(d=>({port:d.port,service:d.service,state:d.state,isOpen:d.isOpen,file:d.file,description:d.desc})), openedRooms:[...openedRooms], inspectedRooms:[...inspectedRooms], foundFlags:[...foundFlags], scanned, mysqlUnlocked, xp},
-    safety:'Simulação local. Nunca executar scans reais, comandos do sistema ou acções fora deste jogo.'
-  };
-}
-
-async function askCyberAI(command){
-  const status=document.querySelector('#aiStatus');
-  if(aiBusy) return;
-  aiBusy=true; status.textContent='IA: A PENSAR…'; status.style.color='var(--amber)';
-  try{
-    const response=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,context:getGameContext()})});
-    const data=await response.json();
-    if(!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-    if(typeof data.message==='string' && data.message.trim()) log(`[CYBER AI] ${data.message.trim()}`,'cyan');
-    for(const action of (Array.isArray(data.actions)?data.actions:[])) applyAIAction(action);
-    aiAvailable=true; status.textContent='IA: ONLINE'; status.style.color='var(--green)';
-  }catch(err){
-    status.textContent='IA: OFFLINE'; status.style.color='var(--red)';
-    if(!aiAvailable) log('IA indisponível. O jogo continua funcional em modo local. Configura a API no servidor e reinicia.','warn');
-    else log(`IA temporariamente indisponível: ${err.message}`,'warn');
-  }finally{aiBusy=false;}
-}
-
-function applyAIAction(action){
-  if(!action || typeof action!=='object') return;
-  if(action.type==='show_service_interface'){
-    const d=doorData.find(x=>x.port===Number(action.port));
-    if(d && d.isOpen) showServiceInterface(d.port, 'A IA contextualizou o serviço com base na missão activa.');
-  } else if(action.type==='open_door'){
-    const d=doorData.find(x=>x.port===Number(action.port));
-    if(d && scanned && d.state==='open' && !d.isOpen){
-      d.isOpen=true; openedRooms.add(d.port); xp+=50; sfx.door(); toast(`CYBER AI autorizou a abertura da porta ${d.port}`);
-      log(`A CYBER AI decidiu abrir a porta ${d.port} (${d.service}) de acordo com a missão.`, 'good');
-      updateMissionHUD(); showServiceInterface(d.port, 'A IA decidiu preparar esta interface com base na fase actual da missão.');
+async function loadSavedWorlds() {
+  const select = document.querySelector('#savedWorlds');
+  if(!select) return;
+  select.addEventListener('change', () => {
+    const button = document.querySelector('#start');
+    button.textContent = select.value ? 'CONTINUAR MUNDO GUARDADO' : 'CRIAR MUNDO COM IA';
+  });
+  try {
+    const response = await fetch('/api/world/list');
+    const data = await response.json();
+    if(!response.ok) return;
+    for(const world of (data.worlds || [])) {
+      const option = document.createElement('option');
+      option.value = world.world_id;
+      option.textContent = world.name + ' · ' + world.world_id;
+      select.appendChild(option);
     }
-  } else if(action.type==='show_hint' && typeof action.text==='string'){
-    log(`[PISTA DA IA] ${action.text.slice(0,350)}`,'warn');
-  } else if(action.type==='set_door_state'){
-    const d=doorData.find(x=>x.port===Number(action.port));
-    // A IA só pode reflectir estados já confirmados pela simulação; nunca inventar descobertas.
-    if(d && ['open','filtered','closed','unknown'].includes(action.state) && d.state===action.state) toast(`Estado confirmado: porta ${d.port} ${d.state}`);
-  }
+  } catch(_) {}
 }
 
 async function checkAI(){
-  try{const r=await fetch('/api/health');const d=await r.json();aiAvailable=!!d.configured;const el=document.querySelector('#aiStatus');el.textContent=aiAvailable?'IA: ONLINE':'IA: CONFIGURAR';el.style.color=aiAvailable?'var(--green)':'var(--amber)';}
-  catch(_){const el=document.querySelector('#aiStatus');el.textContent='IA: SERVIDOR OFF';el.style.color='var(--red)';}
+  try{const r=await fetch('/api/health');const d=await r.json();aiAvailable=!!d.configured;const el=document.querySelector('#aiStatus');el.textContent=aiAvailable?'IA TERMINAL: PRONTA':'IA TERMINAL: CONFIGURAR';el.style.color=aiAvailable?'var(--green)':'var(--amber)';}
+  catch(_){const el=document.querySelector('#aiStatus');el.textContent='IA TERMINAL: SERVIDOR OFF';el.style.color='var(--red)';}
 }
 
 // ===== TERMINAL =====
-function runLocalCommand(raw){
-  const trimmed = raw.trim();
-  if(!trimmed) return;
-  cmdHistory.push(trimmed);
+function rebuildGeneratedWorldGeometry(world) {
+  while(generatedWorldGroup.children.length) {
+    const child = generatedWorldGroup.children.pop();
+    child.traverse?.(node => {
+      if(node.geometry) node.geometry.dispose();
+      if(node.material) {
+        const materials = Array.isArray(node.material) ? node.material : [node.material];
+        materials.forEach(material => {
+          if(material.map) material.map.dispose();
+          material.dispose();
+        });
+      }
+    });
+  }
+  const machines = world.network?.machines || [];
+  const rooms = (world.rooms || []).slice().sort((a,b) => Number(a.port)-Number(b.port)).slice(0,4);
+  const makePart = (geometry, material, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x,y,z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    generatedWorldGroup.add(mesh);
+    return mesh;
+  };
+  rooms.forEach((room, index) => {
+    const service = machines.flatMap(machine => (machine.services || []).map(item => ({...item,machine})))
+      .find(item => Number(item.port) === Number(room.port));
+    if(!service) return;
+    const side = index % 2 === 0 ? -1 : 1;
+    const z = 1 - index * 9;
+    const x = side * 8.15;
+    const accent = index % 2 === 0 ? 0x4deaff : 0x57ff9b;
+    makePart(new THREE.BoxGeometry(4.2,.12,4.2), mat(0x102536,.65,.38,0x061d2a,.7), x,.08,z);
+    makePart(new THREE.BoxGeometry(3.9,.12,.12), mat(accent,.2,.3,accent,1.1), x,2.95,z-2.0);
+    makePart(new THREE.BoxGeometry(.12,2.9,.12), mat(accent,.2,.3,accent,.8), x-1.95,1.48,z);
+    makePart(new THREE.BoxGeometry(.12,2.9,.12), mat(accent,.2,.3,accent,.8), x+1.95,1.48,z);
+    const rack = makePart(new THREE.BoxGeometry(.95,2.25,.78), mat(0x101b29,.78,.28), x,1.25,z);
+    for(let led=0;led<5;led++) {
+      makePart(new THREE.BoxGeometry(.62,.045,.025), mat(led%2?0x57ff9b:accent,.1,.2,led%2?0x57ff9b:accent,1.5), x, .48+led*.34, z+.405);
+    }
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512; labelCanvas.height = 128;
+    const ctx = labelCanvas.getContext('2d');
+    ctx.fillStyle = '#061522'; ctx.fillRect(0,0,512,128);
+    ctx.strokeStyle = '#4deaff'; ctx.lineWidth = 5; ctx.strokeRect(4,4,504,120);
+    ctx.fillStyle = '#eefdff'; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(String(room.name || service.machine.hostname || 'SALA').slice(0,26),256,48);
+    ctx.fillStyle = '#57ff9b'; ctx.font = 'bold 24px monospace';
+    ctx.fillText(service.port + '/TCP · ' + String(service.service).toUpperCase().slice(0,18),256,88);
+    const texture = new THREE.CanvasTexture(labelCanvas);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true}));
+    sprite.position.set(x,3.35,z); sprite.scale.set(3.4,.85,1);
+    generatedWorldGroup.add(sprite);
+  });
+}
+
+function syncGeneratedWorld(record) {
+  const world = record?.world;
+  if(!world) return;
+  rebuildGeneratedWorldGeometry(world);
+  const services = (world.network?.machines || []).flatMap(machine =>
+    (machine.services || []).map(service => ({...service, machine}))
+  ).sort((a,b) => Number(a.port)-Number(b.port));
+  const rooms = world.rooms || [];
+  const files = (world.filesystem || []).filter(entry => entry.type === 'file');
+  for(let i=0;i<doorData.length;i++){
+    const door = doorData[i];
+    const item = services[i];
+    if(!item){
+      door.mesh.visible = false; door.strip.visible = false; door.label.sprite.visible = false;
+      continue;
+    }
+    door.mesh.visible = true; door.strip.visible = true; door.label.sprite.visible = true;
+    const room = rooms.find(r => Number(r.port) === Number(item.port)) || rooms[i] || {};
+    const evidence = files[i] || files.find(file => file.path.includes(String(item.port))) || {};
+    door.port = Number(item.port);
+    door.service = String(item.service || 'service').toUpperCase();
+    door.state = ['open','closed','filtered'].includes(item.state) ? item.state : 'closed';
+    door.isOpen = !!room.unlocked;
+    door.roomId = room.id || '';
+    door.file = String(evidence.path || '/').split('/').pop() || 'sem-ficheiro';
+    door.clue = String(evidence.content || 'Não existe conteúdo de evidência associado a esta sala.');
+    door.desc = (item.machine.hostname || item.machine.id) + ' · ' + item.machine.ip + ' · ' + (item.version || item.machine.os || 'serviço virtual');
+    door.flag = '';
+    setDoorVisual(door, door.state);
+    door.label.sprite.position.set(door.side * 5.5, 3.35, door.z);
+  }
+  document.querySelector('.term-head span').textContent = 'TERMINAL IA · ' + (world.name || 'CYBER LAB') + ' · ' + activeWorldId;
+  missionState.id = world.mission?.id || 'MISSION';
+  missionState.title = world.mission?.title || world.name;
+  missionState.objective = world.mission?.objective || world.description || '';
+  missionState.rules = ['Todos os alvos pertencem exclusivamente a este mundo virtual.','A IA não pode inventar resultados: consulta a especificação e o estado persistente.'];
+  updateGeneratedMissionHUD(record);
+}
+function updateGeneratedMissionHUD(record) {
+  const world = record?.world || {};
+  const state = record?.state || {};
+  const services = (world.network?.machines || []).flatMap(machine => machine.services || []);
+  const discovered = Array.isArray(state.discovered) ? state.discovered : [];
+  const unlocked = (world.rooms || []).filter(room => room.unlocked).length;
+  document.querySelector('#missionTitle').textContent = world.mission?.title || world.name || 'MISSÃO';
+  const mission=world.mission||{};
+  const briefing=mission.briefing||{};
+  const targetLines=(world.network?.machines||[]).map(machine=>'• '+machine.hostname+' | IP: '+machine.ip);
+  const subnetLines=(world.network?.subnets||[]).map(subnet=>'• '+subnet);
+  const taskLines=(briefing.tasks||[]).map((task,index)=>(index+1)+'. '+task);
+  const missionBrief=[
+    mission.objective||world.description||'Explora o mundo virtual.',
+    '',
+    'ALVOS AUTORIZADOS:',
+    ...(targetLines.length?targetLines:['• Sem máquinas configuradas']),
+    '',
+    'REDE / ÂMBITO:',
+    ...(subnetLines.length?subnetLines:['• Sem sub-rede definida']),
+    '',
+    'PONTO DE PARTIDA: '+(briefing.starting_point||'Terminal Kali do laboratório virtual.'),
+    '',
+    'TAREFAS:',
+    ...(taskLines.length?taskLines:['1. Identificar os serviços do alvo.'])
+  ].join('\n');
+  document.querySelector('#missionDesc').textContent = missionBrief;
+  document.querySelector('#objective').textContent = 'Alvo inicial: '+(briefing.primary_target_ip||world.network?.machines?.[0]?.ip||'não definido')+' · Máquinas: '+(world.network?.machines?.length||0)+' · Serviços: '+services.length+' · Salas abertas: '+unlocked;
+  document.querySelector('#xpText').textContent = 'MUNDO ' + String(world.difficulty || '').toUpperCase();
+  document.querySelector('#flagsHud').textContent = 'DESCOBERTAS: ' + discovered.length + '/' + services.length;
+  const progress = services.length ? Math.min(100, Math.round((discovered.length / services.length) * 70 + (unlocked / Math.max(1,roomsCount(world))) * 30)) : 0;
+  document.querySelector('#progressFill').style.width = progress + '%';
+}
+function roomsCount(world){ return (world.rooms || []).length; }
+
+async function refreshGeneratedWorld() {
+  if(!activeWorldId) return;
+  const response = await fetch('/api/world?world_id=' + encodeURIComponent(activeWorldId));
+  const data = await response.json();
+  if(!response.ok) throw new Error(data.error || 'Não foi possível actualizar o mundo.');
+  activeWorldRecord = data;
+  syncGeneratedWorld(data);
+}
+
+
+let lastTerminalCommand = "";
+let lastTerminalError = "";
+let helpSuggestedCommand = "";
+const helpOverlay = document.querySelector('#helpOverlay');
+document.querySelector('#helpBtn').addEventListener('click', async () => {
+  if (!activeWorldId) { log('HELP: cria ou carrega primeiro um mundo virtual.', 'warn'); return; }
+  helpOverlay.style.display = 'flex';
+  document.querySelector('#helpStatus').textContent = 'A IA está a analisar a missão, o estado do mundo e os últimos comandos…';
+  document.querySelector('#helpContent').textContent = '';
+  document.querySelector('#helpHint').style.display = 'none';
+  document.querySelector('#useHelpCommand').style.display = 'none';
+  try {
+    const response = await fetch('/api/world/help', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({world_id:activeWorldId,last_command:lastTerminalCommand,last_error:lastTerminalError})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Não foi possível obter ajuda.');
+    document.querySelector('#helpStatus').textContent = 'ANÁLISE CONCLUÍDA · A IA não executou nenhuma acção.';
+    document.querySelector('#helpContent').textContent = data.help || 'Sem explicação disponível.';
+    if (data.hint) {
+      const hintBox=document.querySelector('#helpHint');
+      hintBox.textContent='PISTA: '+data.hint;
+      hintBox.style.display='block';
+    }
+    helpSuggestedCommand = data.suggested_command || '';
+    if (helpSuggestedCommand) document.querySelector('#useHelpCommand').style.display='inline-block';
+  } catch(error) {
+    document.querySelector('#helpStatus').textContent = 'ERRO NO HELP';
+    document.querySelector('#helpContent').textContent = error.message;
+  }
+});
+document.querySelector('#helpClose').addEventListener('click',()=>helpOverlay.style.display='none');
+document.querySelector('#useHelpCommand').addEventListener('click',()=>{
+  if (!helpSuggestedCommand) return;
+  input.value=helpSuggestedCommand;
+  helpOverlay.style.display='none';
+  input.focus();
+});
+
+async function runCommand(raw){
+  const command = raw.trim();
+  if(!command || aiBusy) return;
+  lastTerminalCommand = command;
+  lastTerminalError = '';
+  cmdHistory.push(command);
   histIndex = cmdHistory.length;
-  log(`operator@cyberlab:~$ ${trimmed}`, 'cyan');
-
-  const parts = trimmed.split(/\s+/);
-  const cmd = parts[0].toLowerCase();
-
-  switch(cmd){
-    case 'help':
-      log('COMANDOS DISPONÍVEIS:', 'cyan');
-      log('  nmap -sV 10.10.10.5   reconhecimento de portas simulado');
-      log('  scan                  atalho rápido para o scan');
-      log('  open <porta>          abre fisicamente uma porta (22, 80, 443, 3306)');
-      log('  inspect <porta>       mostra detalhes do serviço');
-      log('  ls                    lista ficheiros descobertos');
-      log('  cat <ficheiro>        lê o conteúdo de um ficheiro');
-      log('  unlock 3306 <codigo>  desbloqueia a porta filtrada MySQL');
-      log('  status / whoami / back / clear');
-      break;
-
-    case 'whoami':
-      log('operator (Equipa de Auditoria · Nível de Treino)', 'good');
-      break;
-
-    case 'nmap':
-    case 'scan': {
-      scanTimers.forEach(clearTimeout);
-      scanTimers = [];
-      scanned = true;
-      sfx.scan();
-      log('A executar varrimento simulado em 10.10.10.5 ...', 'warn');
-      doorData.forEach((d, i) => {
-        const t = setTimeout(() => {
-          const st = (d.port === 3306 && !mysqlUnlocked) ? 'filtered' : 'open';
-          setDoorVisual(d, st);
-          log(`${d.port}/tcp   ${st.padEnd(9)} ${d.service}`, st === 'open' ? 'good' : 'warn');
-          if(i === doorData.length - 1){
-            xp = Math.max(xp, 100);
-            sfx.ok();
-            log('Varrimento concluído. Usa "open <porta>" para abrir uma sala.', 'good');
-            updateMissionHUD();
-          }
-        }, 300 * (i + 1));
-        scanTimers.push(t);
-      });
-      break;
+  if(command === 'clear'){ output.replaceChildren(); return; }
+  if(!activeWorldId){ log('ERRO: ainda não existe um mundo virtual criado pela IA.', 'bad'); return; }
+  const user = activeWorldRecord?.state?.current_user || 'operator';
+  const cwd = activeWorldRecord?.state?.current_directory || '/home/operator';
+  log(user + '@' + (activeWorldRecord?.world?.name || 'cyberlab') + ':' + cwd + '$ ' + command, 'cyan');
+  const status = document.querySelector('#aiStatus');
+  aiBusy = true;
+  status.textContent = 'IA TERMINAL: A PROCESSAR';
+  status.style.color = 'var(--amber)';
+  const controller = new AbortController();
+  // O servidor pode esperar até 60 s pelo fornecedor de IA.
+  // O browser espera um pouco mais para não abandonar comandos ainda em execução.
+  const requestTimeout = setTimeout(() => controller.abort(), 70000);
+  try {
+    const response = await fetch('/api/world/terminal', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({world_id:activeWorldId, command}),
+      cache:'no-store',
+      signal:controller.signal
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.error || 'Erro no terminal virtual.');
+    const exitCode = Number(data.exit_code);
+    if(data.terminal_output) {
+      log(data.terminal_output, exitCode === 0 ? 'good' : 'bad');
+      if(exitCode !== 0) lastTerminalError=data.terminal_output;
+      else lastTerminalError='';
+    } else if(exitCode === 0) {
+      // mkdir, touch, cd, chmod e outros comandos POSIX podem concluir sem stdout.
+      // A confirmação visual evita parecer que o terminal ficou bloqueado.
+      log('[comando concluído sem saída · código 0]', 'dim');
+      lastTerminalError='';
+    } else {
+      log('[comando terminou com código ' + exitCode + ']', 'bad');
     }
-
-    case 'open': {
-      const p = Number(parts[1]);
-      const d = doorData.find(x => x.port === p);
-      if(!d){ log('Porta inválida. Usa: 22, 80, 443 ou 3306.', 'bad'); sfx.err(); break; }
-      if(!scanned){ log('Executa primeiro "nmap" ou "scan".', 'warn'); sfx.err(); break; }
-      if(d.state === 'filtered'){
-        log('Porta 3306 está FILTRADA. Encontra o código na sala 80 e usa: unlock 3306 <codigo>', 'bad');
-        sfx.err();
-        break;
-      }
-      if(!d.isOpen){
-        if(aiAvailable){
-          log(`Pedido enviado à CYBER AI: avaliar abertura da porta ${d.port} segundo a missão.`, 'warn');
-        } else {
-          d.isOpen = true; openedRooms.add(d.port); xp += 50; sfx.door();
-          toast(`Porta ${d.port} aberta em modo local`);
-          log(`Porta ${d.port} (${d.service}) aberta em modo local.`, 'good');
-          showServiceInterface(d.port, 'Interface preparada em modo local.');
-        }
-      } else {
-        log(`A porta ${d.port} já está aberta.`, 'dim');
-      }
-      updateMissionHUD();
-      break;
+    status.textContent = 'IA TERMINAL: ONLINE';
+    status.style.color = 'var(--green)';
+    // A execução já foi confirmada. Uma falha ao actualizar o painel 3D não deve
+    // ser apresentada como se o próprio comando tivesse falhado.
+    try {
+      await refreshGeneratedWorld();
+    } catch(refreshError) {
+      log('aviso: comando executado; não foi possível actualizar o painel 3D: ' + refreshError.message, 'warn');
     }
-
-    case 'unlock': {
-      const p = Number(parts[1]);
-      const code = (parts[2] || '').toUpperCase();
-      if(p !== 3306){ log('Uso: unlock 3306 <codigo>', 'warn'); break; }
-      if(code === 'DB-9942'){
-        mysqlUnlocked = true;
-        const d = doorData.find(x => x.port === 3306);
-        setDoorVisual(d, 'open');
-        d.isOpen = true;
-        openedRooms.add(3306);
-        sfx.ok();
-        sfx.door();
-        toast('Porta 3306 desbloqueada!');
-        log('Acesso autorizado! Porta 3306 (MYSQL) desbloqueada e aberta.', 'good');
-        showServiceInterface(3306, 'A base de dados foi desbloqueada pela condição definida na missão.');
-        updateMissionHUD();
-      } else {
-        sfx.err();
-        log('Código inválido. Dica: explora a sala 80 (HTTP).', 'bad');
-      }
-      break;
-    }
-
-    case 'inspect': {
-      const p = Number(parts[1]);
-      const d = doorData.find(x => x.port === p);
-      if(!d){ log('Indica uma porta válida: 22, 80, 443 ou 3306.', 'bad'); sfx.err(); break; }
-      inspectedRooms.add(d.port);
-      log(`${d.port}/tcp · ${d.service} · ${d.state.toUpperCase()}`, 'cyan');
-      log(d.desc);
-      if(d.isOpen) log(`Ficheiro disponível nesta sala: ${d.file}`, 'good');
-      break;
-    }
-
-    case 'ls': {
-      const openList = doorData.filter(d => d.isOpen);
-      if(!openList.length){ log('Nenhuma sala aberta ainda. Usa "open <porta>".', 'dim'); break; }
-      log(openList.map(d => `${d.file}  (sala ${d.port})`).join('\n'), 'cyan');
-      break;
-    }
-
-    case 'cat': {
-      const fname = (parts[1] || '').toLowerCase();
-      const d = doorData.find(x => x.file.toLowerCase() === fname && x.isOpen);
-      if(!d){ log('Ficheiro não encontrado ou sala fechada. Usa "ls".', 'bad'); sfx.err(); break; }
-      log(d.clue);
-      collectEvidence(d);
-      break;
-    }
-
-    case 'back':
-      camera.position.set(0, 1.7, 4);
-      yaw = 0; pitch = 0;
-      document.querySelector('#doorPanel').style.display = 'none';
-      log('Regressaste à entrada do corredor.', 'dim');
-      break;
-
-    case 'status':
-      log(`XP: ${xp} | Scan: ${scanned ? 'OK' : 'Pendente'} | Salas abertas: ${openedRooms.size}/4 | Flags: ${foundFlags.size}/4`, 'good');
-      break;
-
-    case 'clear':
-      output.innerHTML = '';
-      break;
-
-    default:
-      sfx.err();
-      log(`Comando "${cmd}" desconhecido. Escreve "help".`, 'bad');
+  } catch(error) {
+    const message = error.name === 'AbortError'
+      ? 'tempo de resposta excedido (70 s); o servidor pode não ter confirmado o resultado. Actualiza o mundo antes de repetires o comando'
+      : error.message;
+    log('terminal: ' + message, 'bad');
+    status.textContent = 'TERMINAL: SEM RESPOSTA';
+    status.style.color = 'var(--red)';
+  } finally {
+    clearTimeout(requestTimeout);
+    aiBusy = false;
   }
 }
 
-async async function runCommand(raw){
-  const command=raw.trim();
-  if(!command) return;
-  runLocalCommand(command);
-  const base=command.toLowerCase().split(/\s+/)[0];
-  if(['clear','help','whoami','back'].includes(base)) return;
-  // O scan tem animação temporal; a IA só recebe o estado depois de os resultados estarem aplicados.
-  if(base==='scan' || base==='nmap') setTimeout(()=>askCyberAI(command+' (scan concluído; avalia o estado actualizado da missão)'), 1450);
-  else await askCyberAI(command);
+function resizeCommandInput(){
+  input.style.height='auto';
+  const maxHeight=Math.floor(window.innerHeight*.28);
+  input.style.height=Math.min(input.scrollHeight,maxHeight)+'px';
 }
-
+input.addEventListener('input',resizeCommandInput);
 document.querySelector('#form').addEventListener('submit', e => {
   e.preventDefault();
-  runCommand(input.value);
-  input.value = '';
+  const command=input.value;
+  if(!command.trim())return;
+  runCommand(command);
+  input.value='';
+  resizeCommandInput();
 });
 input.addEventListener('keydown', e => {
-  if(e.key === 'ArrowUp' && cmdHistory.length){
-    e.preventDefault();
-    histIndex = Math.max(0, histIndex - 1);
-    input.value = cmdHistory[histIndex] || '';
-  } else if(e.key === 'ArrowDown' && cmdHistory.length){
-    e.preventDefault();
-    histIndex = Math.min(cmdHistory.length, histIndex + 1);
-    input.value = cmdHistory[histIndex] || '';
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.querySelector('#form').requestSubmit();return;}
+  if(e.key==='ArrowUp'&&cmdHistory.length&&(input.selectionStart===0||!input.value)){
+    e.preventDefault();histIndex=Math.max(0,histIndex-1);input.value=cmdHistory[histIndex]||'';resizeCommandInput();
+  }else if(e.key==='ArrowDown'&&cmdHistory.length&&input.selectionEnd===input.value.length){
+    e.preventDefault();histIndex=Math.min(cmdHistory.length,histIndex+1);input.value=cmdHistory[histIndex]||'';resizeCommandInput();
   }
 });
+resizeCommandInput();
 
 // Minimizar / expandir terminal
 document.querySelector('#termToggle').onclick = () => {
   const collapsed = terminalBox.classList.toggle('collapsed');
+  terminalBox.classList.toggle('expanded',!collapsed);
   document.querySelector('#termToggle').textContent = collapsed ? 'EXPANDIR' : 'MINIMIZAR';
+  const controls=document.querySelector('#mobileControls');
+  controls.style.display = isTouchDevice && collapsed ? 'block' : 'none';
+  if(!collapsed) input.focus({preventScroll:true});
 };
 
-// ===== CONTROLOS DESKTOP & MOBILE =====
-const isTouchDevice = matchMedia('(pointer: coarse)').matches || innerWidth <= 700;
-if(isTouchDevice){
-  document.querySelector('#mobileControls').style.display = 'block';
-  document.querySelectorAll('.dpad button').forEach(btn => {
-    const dir = btn.dataset.dir;
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); mobileMove[dir] = true; });
-    btn.addEventListener('pointerup', () => { mobileMove[dir] = false; });
-    btn.addEventListener('pointerleave', () => { mobileMove[dir] = false; });
-  });
-  document.querySelector('#mobileInspectBtn').onclick = () => { if(nearTarget) showPanel(nearTarget); };
-
-  let lastTouch = null;
-  renderer.domElement.addEventListener('pointerdown', e => {
-    if(e.pointerType === 'touch') lastTouch = { x: e.clientX, y: e.clientY };
-  });
-  renderer.domElement.addEventListener('pointermove', e => {
-    if(!lastTouch || e.pointerType !== 'touch') return;
-    yaw -= (e.clientX - lastTouch.x) * 0.006;
-    pitch = THREE.MathUtils.clamp(pitch - (e.clientY - lastTouch.y) * 0.005, -1.2, 1.2);
-    lastTouch = { x: e.clientX, y: e.clientY };
-  });
-  renderer.domElement.addEventListener('pointerup', () => { lastTouch = null; });
+// ===== CONTROLADORES DESKTOP & MOBILE =====
+let isTouchDevice = false;
+const coarsePointerQuery = window.matchMedia('(pointer: coarse)');
+function configureInputMode(){
+  const compactViewport = window.innerWidth <= 900;
+  const touchCapable = coarsePointerQuery.matches || (navigator.maxTouchPoints > 0 && compactViewport);
+  isTouchDevice = !!(touchCapable && compactViewport);
+  const terminalExpanded=terminalBox.classList.contains('expanded');
+  document.querySelector('#mobileControls').style.display = isTouchDevice && !terminalExpanded ? 'block' : 'none';
+  document.querySelector('#hint').textContent = isTouchDevice
+    ? 'Arrasta no cenário para olhar · joystick para mover · ↑ para avançar'
+    : 'WASD / setas: mover · rato: olhar · E: inspeccionar';
 }
+configureInputMode();
+window.addEventListener('resize', configureInputMode);
+coarsePointerQuery.addEventListener?.('change', configureInputMode);
 
-document.querySelector('#start').onclick = () => {
-  initAudio();
-  document.querySelector('#welcome').style.display = 'none';
-  if(!isTouchDevice) renderer.domElement.requestPointerLock?.();
-  sfx.beep();
-};
+mobileMove.back=mobileMove.left=mobileMove.right=0;
+const forwardButton=document.querySelector('#mobileForwardBtn');
+forwardButton.addEventListener('click',event=>{
+  event.preventDefault();
+  if(autoTravelTarget){autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');return;}
+  const aim=getAimTravelDirection();
+  autoTravelTarget=aim.target.clone();
+  autoTravelLastPosition=camera.position.clone();
+  autoTravelStall=0;
+  forwardButton.classList.add('active');
+});
+document.querySelector('#mobileInspectBtn').addEventListener('click',()=>{if(nearTarget)showPanel(nearTarget);});
 
+let lastTouch=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='touch')return;
+  lastTouch={x:e.clientX,y:e.clientY,id:e.pointerId};
+  renderer.domElement.setPointerCapture?.(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(!lastTouch||e.pointerType!=='touch'||e.pointerId!==lastTouch.id)return;
+  const dx=e.clientX-lastTouch.x,dy=e.clientY-lastTouch.y;
+  yaw-=dx*.0065;
+  pitch=THREE.MathUtils.clamp(pitch-dy*.006,-1.15,1.15);
+  lastTouch={x:e.clientX,y:e.clientY,id:e.pointerId};
+});
+const stopLook=e=>{if(!lastTouch||(e&&e.pointerId!==lastTouch.id))return;lastTouch=null;};
+renderer.domElement.addEventListener('pointerup',stopLook);
+renderer.domElement.addEventListener('pointercancel',stopLook);
+renderer.domElement.addEventListener('lostpointercapture',stopLook);
+
+document.querySelector('#start').addEventListener('click',async event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  const button=document.querySelector('#start');
+  const status=document.querySelector('#worldCreateStatus');
+  if(button.disabled)return;
+  button.disabled=true;
+  button.textContent='A IA ESTÁ A CONSTRUIR O MUNDO…';
+  status.textContent='A preparar a ligação e a carregar o mundo virtual. Mantém esta janela aberta.';
+  status.style.color='var(--amber)';
+  try{
+    const savedWorldId=document.querySelector('#savedWorlds').value;
+    let response,data;
+    if(savedWorldId){
+      status.textContent='A carregar o mundo guardado e o seu estado persistente…';
+      response=await fetch('/api/world?world_id='+encodeURIComponent(savedWorldId),{cache:'no-store'});
+      data=await response.json();
+      if(!response.ok)throw new Error(data.error||'Não foi possível carregar o mundo guardado.');
+    }else{
+      const createController = new AbortController();
+      const createTimeout = setTimeout(() => createController.abort(), 260000);
+      try {
+        response=await fetch('/api/world/create',{
+          method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+          signal:createController.signal,
+          body:JSON.stringify({preferences:{
+            difficulty:document.querySelector('#worldDifficulty').value,
+            environment:document.querySelector('#worldEnvironment').value,
+            mission:document.querySelector('#worldMission').value.trim(),
+            language:'Português de Portugal',
+            renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
+          }})
+        });
+        data=await response.json();
+        if(!response.ok)throw new Error(data.error||'Não foi possível criar o mundo.');
+      } finally {
+        clearTimeout(createTimeout);
+      }
+    }
+    activeWorldId=data.world?.world_id;
+    if(!activeWorldId)throw new Error('A IA não devolveu um identificador de mundo.');
+    activeWorldRecord=data;
+    syncGeneratedWorld(data);
+    document.querySelector('#status').textContent='● MUNDO VIRTUAL ONLINE';
+    document.querySelector('#aiStatus').textContent='IA TERMINAL: ONLINE';
+    document.querySelector('#welcome').style.display='none';
+    status.textContent=isTouchDevice?'Mundo carregado. Usa as setas para andar e arrasta no cenário para olhar.':'Mundo carregado. Clica no cenário para activar o rato e usa WASD.';
+    status.style.color='var(--green)';
+    log('CYBER LAB: mundo virtual criado pela IA.','good');
+    log('Mundo: '+data.world.name+' · '+data.world.difficulty,'cyan');
+    log(data.world.description||'A missão foi carregada.','dim');
+    log('A IA é agora o terminal. Os comandos são interpretados contra este mundo persistente.','good');
+    sfx.ok();
+  }catch(error){
+    const reason = error.name === 'AbortError'
+      ? 'A criação excedeu 260 segundos. Verifica o servidor antes de tentares novamente.'
+      : error.message;
+    status.textContent='Falha ao iniciar: '+reason;
+    status.style.color='var(--red)';
+    button.disabled=false;
+    button.textContent='TENTAR NOVAMENTE';
+  }
+});
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
 });
@@ -1058,6 +1250,32 @@ function drawRadar(){
 }
 
 // ===== LOOP PRINCIPAL =====
+const aimRaycaster = new THREE.Raycaster();
+const aimNdc = new THREE.Vector2(0,0);
+const aimPoint = new THREE.Vector3();
+function getAimTravelDirection(){
+  aimRaycaster.setFromCamera(aimNdc,camera);
+  // Só as portas são alvos de navegação. Chão, tectos, paredes e decoração
+  // não podem encurtar o percurso ao serem atingidos primeiro pelo raio.
+  const visibleDoors=doorData.filter(d=>d.mesh&&d.mesh.visible).map(d=>d.mesh);
+  const hits=aimRaycaster.intersectObjects(visibleDoors,false);
+  const hit=hits.find(item=>item.distance>.25);
+  const targetDoor=hit?doorData.find(d=>d.mesh===hit.object):null;
+  if(targetDoor){
+    // Porta fechada: aproximar até à face da parede, sem margem artificial.
+    // Porta aberta: definir o destino já no interior da sala para permitir entrar.
+    const targetX=targetDoor.isOpen ? targetDoor.side*8.6 : targetDoor.side*5.19;
+    aimPoint.set(targetX,camera.position.y,targetDoor.z);
+  }else{
+    // Sem porta seleccionada, avança pela direcção horizontal para onde a câmara olha.
+    const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
+    aimPoint.copy(camera.position).add(forward.multiplyScalar(35));
+  }
+  const direction=new THREE.Vector3(aimPoint.x-camera.position.x,0,aimPoint.z-camera.position.z);
+  const distance=direction.length();
+  if(distance<.001)return {direction:new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw)),distance:0,target:aimPoint.clone()};
+  return {direction:direction.normalize(),distance,target:aimPoint.clone(),door:targetDoor};
+}
 const clock = new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
@@ -1071,14 +1289,39 @@ function animate(){
   const fwd = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
   const move = new THREE.Vector3();
-  if(keys.w || keys.arrowup || mobileMove.forward) move.add(fwd);
-  if(keys.s || keys.arrowdown || mobileMove.back) move.sub(fwd);
-  if(keys.d || keys.arrowright || mobileMove.right) move.add(right);
-  if(keys.a || keys.arrowleft || mobileMove.left) move.sub(right);
+  const forwardInput=Math.max(keys.w||keys.arrowup?1:0,Number(mobileMove.forward)||0);
+  const backwardInput=Math.max(keys.s||keys.arrowdown?1:0,Number(mobileMove.back)||0);
+  const rightInput=Math.max(keys.d||keys.arrowright?1:0,Number(mobileMove.right)||0);
+  const leftInput=Math.max(keys.a||keys.arrowleft?1:0,Number(mobileMove.left)||0);
+  if(isTouchDevice && autoTravelTarget){
+    const destination=new THREE.Vector3(autoTravelTarget.x,camera.position.y,autoTravelTarget.z);
+    const remaining=camera.position.distanceTo(destination);
+    if(remaining<=0.02){
+      autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');
+    }else{
+      move.subVectors(destination,camera.position).setY(0).normalize();
+    }
+  }else if(isTouchDevice && forwardInput>0){
+    const aim=getAimTravelDirection();
+    if(aim.distance>1.45)move.copy(aim.direction);
+  }else{
+    if(forwardInput) move.addScaledVector(fwd,forwardInput);
+    if(backwardInput) move.addScaledVector(fwd,-backwardInput);
+    if(rightInput) move.addScaledVector(right,rightInput);
+    if(leftInput) move.sub(right.clone().multiplyScalar(leftInput));
+  }
 
   if(move.lengthSq() > 0){
-    move.normalize().multiplyScalar(5.8 * dt);
+    const intensity=Math.min(1,move.length());
+    move.normalize().multiplyScalar(5.8 * intensity * dt);
     const next = clampPlayer(camera.position.x + move.x, camera.position.z + move.z);
+    const moved=Math.hypot(next.x-camera.position.x,next.z-camera.position.z);
+    if(isTouchDevice && autoTravelTarget){
+      if(moved<0.0005)autoTravelStall++;else autoTravelStall=0;
+      if(autoTravelStall>8){
+        autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');
+      }
+    }
     camera.position.x = next.x;
     camera.position.z = next.z;
     bobPhase += dt * 10;
@@ -1128,6 +1371,7 @@ window.addEventListener('resize', () => {
 
 updateMissionHUD();
 checkAI();
+loadSavedWorlds();
 animate();
 </script>
 </body>
