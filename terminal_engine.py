@@ -8,7 +8,7 @@ from typing import Any
 
 ALLOWED_OPERATIONS = {
     "create_directory", "create_file", "write_file", "delete_path",
-    "change_directory", "chmod", "set_service_state"
+    "change_directory", "chmod", "set_service_state", "set_room_state"
 }
 
 
@@ -146,6 +146,24 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                             found = True
                 if not found:
                     raise ValueError(f"Serviço na porta {port} não existe neste mundo.")
+
+            if kind == "set_room_state":
+                port = int(op.get("port", 0))
+                unlocked = bool(op.get("unlocked", False))
+                service_states = [
+                    str(service.get("state", "closed"))
+                    for machine in world.get("network", {}).get("machines", [])
+                    for service in machine.get("services", [])
+                    if int(service.get("port", -1)) == port
+                ]
+                if not service_states:
+                    raise ValueError(f"Serviço na porta {port} não existe neste mundo.")
+                if unlocked and "open" not in service_states:
+                    raise ValueError(f"A porta {port} não pode ser aberta: serviço não está open.")
+                room = next((r for r in world.get("rooms", []) if int(r.get("port", -1)) == port), None)
+                if room is None:
+                    raise ValueError(f"Não existe sala associada à porta {port}.")
+                room["unlocked"] = unlocked
         except (ValueError, TypeError) as exc:
             errors.append(str(exc))
 
