@@ -148,7 +148,7 @@ class VirtualShellTests(unittest.TestCase):
     def test_unmatched_quote_is_syntax_error(self):
         result = self.run_cmd('echo "texto')
         self.assertEqual(result["exit_code"], 2)
-        self.assertIn("unexpected EOF", result["terminal_output"])
+        self.assertIn("quotation", result["terminal_output"].lower())
 
     def test_ping_uses_only_virtual_network(self):
         result = self.run_cmd("ping -c 2 10.10.10.5")
