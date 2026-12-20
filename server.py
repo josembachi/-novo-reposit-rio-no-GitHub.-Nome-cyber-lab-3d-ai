@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+import threading
 import uuid
 import urllib.error
 import urllib.request
@@ -37,6 +38,13 @@ BASE_URL = os.getenv("AI_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
 MODEL = os.getenv("AI_MODEL", "openai/gpt-4o-mini").strip()
 MAX_BODY = 32000
 WORLD_STORE = WorldStore(ROOT / "data" / "cyberlab.db")
+WORLD_EXECUTION_LOCKS = {}
+WORLD_EXECUTION_LOCKS_GUARD = threading.Lock()
+
+def world_execution_lock(world_id):
+    """Serializa comandos do mesmo mundo para evitar corridas entre pedidos."""
+    with WORLD_EXECUTION_LOCKS_GUARD:
+        return WORLD_EXECUTION_LOCKS.setdefault(str(world_id), threading.RLock())
 
 WORLD_BUILDER_PROMPT = """És o AI World Builder do CYBER LAB 3D, um simulador educativo de cibersegurança.
 Cria um mundo virtual ORIGINAL, internamente coerente e totalmente fictício com base nas preferências do utilizador.
@@ -312,41 +320,62 @@ def call_world_builder(preferences):
 
 
 def call_virtual_terminal(command, world_id):
-    record = WORLD_STORE.get(world_id)
-    if record is None:
-        raise RuntimeError("Mundo virtual não encontrado.")
-    world = record["world"]
-    state = record["state"]
-    # A shell determinística valida sintaxe, casing, permissões e estado.
-    # A IA não pode sobrepor erros ou inventar resultados de comandos Linux.
-    before = json.dumps(
-        {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")},
-        ensure_ascii=False, sort_keys=True
-    )
-    result = execute_virtual_command(command, world, state)
-    after = json.dumps(
-        {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory")},
-        ensure_ascii=False, sort_keys=True
-    )
-    if before != after:
-        state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
-    history = state.setdefault("history", [])
-    history.append({
-        "command": command[:500],
-        "exit_code": max(0, min(int(result.get("exit_code", 1)), 255)),
-        "timestamp": int(time.time())
-    })
-    state["history"] = history[-100:]
-    updated = WORLD_STORE.save(world, state)
-    return {
-        "ok": True,
-        "world_id": world_id,
-        "terminal_output": str(result.get("terminal_output", ""))[:12000],
-        "exit_code": max(0, min(int(result.get("exit_code", 1)), 255)),
-        "current_directory": updated["state"].get("current_directory", "/"),
-        "current_user": updated["state"].get("current_user", "operator"),
-        "revision": updated["state"].get("filesystem_revision", 0)
-    }
+    # Um único comando de cada vez por mundo: evita que dois pedidos simultâneos
+    # leiam e gravem versões diferentes do mesmo filesystem/histórico.
+    with world_execution_lock(world_id):
+        record = WORLD_STORE.get(world_id)
+        if record is None:
+            raise RuntimeError("Mundo virtual não encontrado.")
+        world = record["world"]
+        state = record["state"]
+        before = json.dumps(
+            {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory"),
+             "user": state.get("current_user"), "network": world.get("network", {}),
+             "processes": world.get("processes", [])},
+            ensure_ascii=False, sort_keys=True
+        )
+        try:
+            result = execute_virtual_command(command, world, state)
+            if not isinstance(result, dict):
+                raise TypeError("O motor do terminal não devolveu um resultado válido.")
+            output = result.get("terminal_output", "")
+            if not isinstance(output, str):
+                output = str(output)
+            exit_code = max(0, min(int(result.get("exit_code", 1)), 255))
+        except Exception as exc:
+            # Uma falha interna nunca deve deixar o pedido sem resposta nem perder
+            # o histórico. É apresentada como erro do terminal, não como sucesso.
+            output = "bash: erro interno ao processar o comando: " + type(exc).__name__
+            exit_code = 1
+
+        after = json.dumps(
+            {"filesystem": world.get("filesystem", []), "cwd": state.get("current_directory"),
+             "user": state.get("current_user"), "network": world.get("network", {}),
+             "processes": world.get("processes", [])},
+            ensure_ascii=False, sort_keys=True
+        )
+        if before != after:
+            state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
+
+        history = state.setdefault("history", [])
+        history.append({
+            "command": command[:500],
+            "output": output[:2000],
+            "exit_code": exit_code,
+            "timestamp": int(time.time())
+        })
+        state["history"] = history[-200:]
+        updated = WORLD_STORE.save(world, state)
+        return {
+            "ok": True,
+            "world_id": world_id,
+            "terminal_output": output[:12000],
+            "exit_code": exit_code,
+            "current_directory": updated["state"].get("current_directory", "/"),
+            "current_user": updated["state"].get("current_user", "operator"),
+            "revision": updated["state"].get("filesystem_revision", 0),
+            "history_length": len(updated["state"].get("history", []))
+        }
 
 
 class Handler(BaseHTTPRequestHandler):
