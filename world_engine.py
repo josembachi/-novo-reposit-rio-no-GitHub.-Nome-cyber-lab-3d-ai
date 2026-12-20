@@ -25,6 +25,93 @@ def _now() -> int:
     return int(time.time())
 
 
+
+def ensure_linux_filesystem(world: dict[str, Any]) -> bool:
+    """Migra mundos antigos e garante uma hierarquia Linux inicial coerente.
+
+    Só acrescenta entradas em falta: nunca substitui ficheiros, conteúdos,
+    permissões ou alterações já feitas pelo jogador/World Builder.
+    """
+    filesystem = world.setdefault("filesystem", [])
+    by_path = {entry.get("path"): entry for entry in filesystem if isinstance(entry, dict)}
+    changed = False
+
+    directories = [
+        ("/", "root", "root", "0755"),
+        ("/bin", "root", "root", "0755"), ("/boot", "root", "root", "0755"),
+        ("/dev", "root", "root", "0755"), ("/etc", "root", "root", "0755"),
+        ("/home", "root", "root", "0755"), ("/lib", "root", "root", "0755"),
+        ("/lib64", "root", "root", "0755"), ("/media", "root", "root", "0755"),
+        ("/mnt", "root", "root", "0755"), ("/opt", "root", "root", "0755"),
+        ("/proc", "root", "root", "0555"), ("/root", "root", "root", "0700"),
+        ("/run", "root", "root", "0755"), ("/sbin", "root", "root", "0755"),
+        ("/srv", "root", "root", "0755"), ("/sys", "root", "root", "0555"),
+        ("/tmp", "root", "root", "1777"), ("/usr", "root", "root", "0755"),
+        ("/usr/bin", "root", "root", "0755"), ("/usr/sbin", "root", "root", "0755"),
+        ("/usr/local", "root", "root", "0755"),
+        ("/usr/local/bin", "root", "root", "0755"),
+        ("/usr/local/sbin", "root", "root", "0755"),
+        ("/var", "root", "root", "0755"), ("/var/cache", "root", "root", "0755"),
+        ("/var/log", "root", "root", "0755"), ("/var/tmp", "root", "root", "1777")
+    ]
+    users = world.get("users", [])
+    operator = next((u for u in users if u.get("username") == "operator"), None)
+    if operator is None:
+        operator = {"username": "operator", "groups": ["audit"], "home": "/home/operator", "shell": "/bin/bash"}
+        users.append(operator)
+        world["users"] = users
+
+    for user in users:
+        if not isinstance(user, dict):
+            continue
+        home = str(user.get("home") or ("/home/" + str(user.get("username", "operator"))))
+        username = str(user.get("username", "operator"))
+        group = str((user.get("groups") or [username])[0])
+        directories.append((home, username, group, "0750"))
+
+    home = str(operator.get("home") or "/home/operator")
+    if home == "/home/operator":
+        for name in ("Desktop", "Documents", "Downloads", "Music", "Pictures", "Public", "Templates", "Videos", "projects"):
+            directories.append((home.rstrip("/") + "/" + name, "operator", "audit", "0755"))
+
+    for path, owner, group, mode in directories:
+        if path not in by_path:
+            entry = {"path": path, "type": "directory", "owner": owner, "group": group, "mode": mode, "content": ""}
+            filesystem.append(entry)
+            by_path[path] = entry
+            changed = True
+
+    machine_lines = ["127.0.0.1 localhost"]
+    for machine in world.get("network", {}).get("machines", []):
+        ip = str(machine.get("ip", "")).strip()
+        hostname = str(machine.get("hostname", "")).strip()
+        if ip and hostname:
+            machine_lines.append(ip + " " + hostname)
+
+    generated_files = {
+        "/etc/os-release": 'NAME="CyberLab Linux"\\nPRETTY_NAME="CyberLab Linux Virtual Environment"\\nID=cyberlab\\nVERSION_ID="1.0"\\n',
+        "/etc/hostname": "cyberlab\\n",
+        "/etc/hosts": "\\n".join(machine_lines) + "\\n",
+        "/home/operator/.bashrc": "# CyberLab virtual shell profile\\nexport HOME=/home/operator\\nexport USER=operator\\nexport SHELL=/bin/bash\\n",
+        "/home/operator/.profile": "# Loaded by the virtual login shell\\n",
+        "/home/operator/README.txt": "Bem-vindo ao computador Linux virtual do CYBER LAB.\\nExplora o sistema de ficheiros e usa help para consultar os comandos disponíveis.\\n",
+        "/var/log/README": "Registos do sistema virtual CYBER LAB.\\n"
+    }
+    for path, content in generated_files.items():
+        if path not in by_path:
+            parent = str(Path(path).parent).replace("\\\\", "/")
+            if parent not in by_path:
+                continue
+            owner = "operator" if path.startswith("/home/operator/") else "root"
+            group = "audit" if owner == "operator" else "root"
+            entry = {"path": path, "type": "file", "owner": owner, "group": group, "mode": "0644", "content": content}
+            filesystem.append(entry)
+            by_path[path] = entry
+            changed = True
+
+    return changed
+
+
 def default_world() -> dict[str, Any]:
     """Ambiente inicial seguro, totalmente fictício e editável pelo World Builder."""
     return {
@@ -258,6 +345,7 @@ def validate_world(spec: Any) -> dict[str, Any]:
         "rooms": clean_rooms,
         "mission": mission_clean
     }
+    ensure_linux_filesystem(clean)
     return clean
 
 
