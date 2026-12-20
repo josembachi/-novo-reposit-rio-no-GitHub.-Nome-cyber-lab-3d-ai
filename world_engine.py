@@ -136,6 +136,15 @@ def validate_world(spec: Any) -> dict[str, Any]:
         })
     if not clean_machines:
         raise ValueError("Não foi possível validar nenhuma máquina.")
+    service_ports = [
+        service["port"]
+        for machine in clean_machines
+        for service in machine["services"]
+    ]
+    if len(service_ports) != 4:
+        raise ValueError("O renderer CYBER LAB 3D exige exactamente quatro serviços virtuais.")
+    if len(set(service_ports)) != 4:
+        raise ValueError("Cada serviço virtual tem de usar uma porta única.")
 
     files = []
     for entry in (spec.get("filesystem") or [])[:MAX_FILES]:
@@ -194,6 +203,8 @@ def validate_world(spec: Any) -> dict[str, Any]:
             continue
         room_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(room.get("id") or f"room-{index+1}"))[:48]
         room_port = int(room.get("port") or (all_ports[index] if index < len(all_ports) else 0))
+        if room_port not in all_ports or any(existing["port"] == room_port for existing in clean_rooms):
+            continue
         clean_rooms.append({
             "id": room_id,
             "name": str(room.get("name") or room_id)[:100],
