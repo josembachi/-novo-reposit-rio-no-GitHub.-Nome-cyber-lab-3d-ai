@@ -231,7 +231,20 @@ button.exec{
   </div>
 </div>
 
-<div id="serviceOverlay" role="dialog" aria-modal="true" aria-label="Interface do serviço">
+
+<div id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="position:fixed;z-index:30;inset:0;background:rgba(1,7,13,.82);display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(8px)">
+  <section style="width:min(560px,100%);max-height:82vh;overflow:auto;background:#071522;border:1px solid #4deaff;border-radius:14px;padding:18px;box-shadow:0 0 55px rgba(77,234,255,.2);pointer-events:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h2 id="helpTitle" style="margin:0;color:#4deaff;font-size:17px">HELP · ASSISTENTE DE MISSÃO</h2>
+      <button class="term-toggle" id="helpClose">FECHAR ×</button>
+    </div>
+    <p id="helpStatus" style="color:#8ca8ba;font-size:12px">A analisar o estado do laboratório…</p>
+    <div id="helpContent" style="color:#d8edf4;font-size:13px;line-height:1.6;white-space:pre-wrap"></div>
+    <div id="helpHint" style="margin-top:12px;padding:10px;border:1px solid rgba(77,234,255,.25);border-radius:8px;color:#57ff9b;font-size:12px;display:none"></div>
+    <button id="useHelpCommand" style="display:none;margin-top:12px;background:#0d3444;color:#4deaff;border:1px solid #26758b;border-radius:7px;padding:8px 11px;font-weight:700">COPIAR COMANDO PARA O TERMINAL</button>
+  </section>
+</div>
+\n<div id="serviceOverlay" role="dialog" aria-modal="true" aria-label="Interface do serviço">
   <div class="service-window">
     <div class="service-head"><strong id="serviceTitle">SERVIÇO</strong><button class="term-toggle" id="serviceClose">FECHAR ×</button></div>
     <div class="service-body" id="serviceBody"></div>
@@ -251,6 +264,7 @@ button.exec{
     <span>TERMINAL DE LABORATÓRIO · operator@cyberlab</span>
     <div class="term-head-actions">
       <span id="flagsHud" style="color:var(--green)">FLAGS: 0/4</span>
+      <button class="term-toggle" id="helpBtn" title="Pedir ajuda à IA">HELP ?</button>
       <button class="term-toggle" id="termToggle">MINIMIZAR</button>
     </div>
   </div>
@@ -849,10 +863,50 @@ async function refreshGeneratedWorld() {
   syncGeneratedWorld(data);
 }
 
-async function runCommand(raw){
+
+let lastTerminalCommand = "";
+let lastTerminalError = "";
+let helpSuggestedCommand = "";
+const helpOverlay = document.querySelector('#helpOverlay');
+document.querySelector('#helpBtn').addEventListener('click', async () => {
+  if (!activeWorldId) { log('HELP: cria ou carrega primeiro um mundo virtual.', 'warn'); return; }
+  helpOverlay.style.display = 'flex';
+  document.querySelector('#helpStatus').textContent = 'A IA está a analisar a missão, o estado do mundo e os últimos comandos…';
+  document.querySelector('#helpContent').textContent = '';
+  document.querySelector('#helpHint').style.display = 'none';
+  document.querySelector('#useHelpCommand').style.display = 'none';
+  try {
+    const response = await fetch('/api/world/help', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({world_id:activeWorldId,last_command:lastTerminalCommand,last_error:lastTerminalError})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Não foi possível obter ajuda.');
+    document.querySelector('#helpStatus').textContent = 'ANÁLISE CONCLUÍDA · A IA não executou nenhuma acção.';
+    document.querySelector('#helpContent').textContent = data.help || 'Sem explicação disponível.';
+    if (data.hint) {
+      const hintBox=document.querySelector('#helpHint');
+      hintBox.textContent='PISTA: '+data.hint;
+      hintBox.style.display='block';
+    }
+    helpSuggestedCommand = data.suggested_command || '';
+    if (helpSuggestedCommand) document.querySelector('#useHelpCommand').style.display='inline-block';
+  } catch(error) {
+    document.querySelector('#helpStatus').textContent = 'ERRO NO HELP';
+    document.querySelector('#helpContent').textContent = error.message;
+  }
+});
+document.querySelector('#helpClose').addEventListener('click',()=>helpOverlay.style.display='none');
+document.querySelector('#useHelpCommand').addEventListener('click',()=>{
+  if (!helpSuggestedCommand) return;
+  input.value=helpSuggestedCommand;
+  helpOverlay.style.display='none';
+  input.focus();
+});
+\nasync function runCommand(raw){
   const command = raw.trim();
   if(!command || aiBusy) return;
-  cmdHistory.push(command);
+  lastTerminalCommand = command;\n  lastTerminalError = '';\n  cmdHistory.push(command);
   histIndex = cmdHistory.length;
   if(command.toLowerCase() === 'clear'){ output.replaceChildren(); return; }
   if(!activeWorldId){ log('ERRO: ainda não existe um mundo virtual criado pela IA.', 'bad'); return; }
@@ -870,7 +924,7 @@ async function runCommand(raw){
     });
     const data = await response.json();
     if(!response.ok) throw new Error(data.error || 'Erro no terminal virtual.');
-    if(data.terminal_output) log(data.terminal_output, Number(data.exit_code) === 0 ? 'good' : 'bad');
+    if(data.terminal_output) { log(data.terminal_output, Number(data.exit_code) === 0 ? 'good' : 'bad'); if(Number(data.exit_code)!==0) lastTerminalError=data.terminal_output; }
     await refreshGeneratedWorld();
     status.textContent = 'IA TERMINAL: ONLINE';
     status.style.color = 'var(--green)';
