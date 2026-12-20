@@ -363,6 +363,8 @@ class VirtualShellTests(unittest.TestCase):
         self.assertIn(80, self.state.get("discovered", []))
 
     def test_open_requires_open_service(self):
+        scan = self.run_cmd("nmap -p 22 10.10.10.5")
+        self.assertEqual(scan["exit_code"], 0)
         result = self.run_cmd("open 22")
         self.assertEqual(result["exit_code"], 0)
         room = next(room for room in self.world["rooms"] if room["port"] == 22)
