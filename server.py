@@ -3,6 +3,8 @@
 import json
 import os
 import re
+import time
+import uuid
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -167,10 +169,12 @@ Operações permitidas:
 - {"type":"change_directory","path":"caminho"}
 - {"type":"chmod","path":"caminho","mode":"0644"}
 - {"type":"set_service_state","port":80,"state":"open|closed|filtered"}
+- {"type":"set_room_state","port":80,"unlocked":true}
 Regras:
 - Para ls, pwd, cat, find, grep, whoami, id, ps, ss, netstat, nmap e comandos de consulta, usa os dados fornecidos. Nunca inventes ficheiros, processos, portas ou serviços.
 - Para mkdir, touch, cd, rm, chmod e operações semelhantes, propõe a operação correspondente. Não afirmes sucesso se a operação ainda não foi validada.
 - Nunca alteres serviços sem comando explícito do jogador e sem permissões suficientes.
+- Para open PORT, só propõe set_room_state se o serviço dessa porta estiver open e a sala existir. Para unlock PORT CODE, valida as pistas e credenciais existentes nos ficheiros do mundo; nunca inventes códigos.
 - Não reveles conteúdo de ficheiros que o utilizador não consiga ler segundo as permissões e o utilizador actual.
 - Usa current_directory e current_user do estado. Não assumes que o jogador é root.
 - Se o comando for inválido ou impossível, devolve uma mensagem de erro e operations vazia.
