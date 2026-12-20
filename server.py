@@ -298,13 +298,15 @@ def call_virtual_terminal(command, world_id):
     history.append({"command": command[:500], "exit_code": int(answer.get("exit_code", 0)), "timestamp": int(time.time())})
     state["history"] = history[-100:]
     updated = WORLD_STORE.save(world, state)
+    exit_code = int(answer.get("exit_code", 0))
     if errors:
         output = output.rstrip() + "\\n" + "\\n".join("ERROR: " + e for e in errors)
+        exit_code = 1
     return {
         "ok": True,
         "world_id": world_id,
         "terminal_output": output[:6000],
-        "exit_code": int(answer.get("exit_code", 0)),
+        "exit_code": exit_code,
         "current_directory": updated["state"].get("current_directory", "/"),
         "current_user": updated["state"].get("current_user", "operator"),
         "revision": updated["state"].get("filesystem_revision", 0)
