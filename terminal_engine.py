@@ -9,7 +9,7 @@ from typing import Any
 
 ALLOWED_OPERATIONS = {
     "create_directory", "create_file", "write_file", "delete_path",
-    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service", "set_processes", "create_user", "set_hostname", "bootstrap_filesystem"
+    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service", "set_processes", "create_user", "set_hostname", "bootstrap_filesystem", "set_environment", "set_installed_software"
 }
 
 
@@ -147,9 +147,6 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
             if kind == "bootstrap_filesystem":
                 if state.get("history") or state.get("filesystem_bootstrapped"):
                     raise ValueError("O bootstrap inicial do sistema já foi utilizado.")
-                existing_paths = {entry.get("path") for entry in filesystem}
-                if existing_paths - {"/"}:
-                    raise ValueError("O bootstrap só é permitido num filesystem ainda vazio.")
                 entries = op.get("entries", [])
                 if not isinstance(entries, list) or not 1 <= len(entries) <= 100:
                     raise ValueError("Estrutura inicial inválida.")
@@ -174,6 +171,8 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     })
                 state["filesystem_bootstrapped"] = True
             if kind == "set_processes":
+                if current_user != "root":
+                    raise ValueError("É necessário root para alterar processos do sistema.")
                 processes = op.get("processes", [])
                 if not isinstance(processes, list) or len(processes) > 256:
                     raise ValueError("Lista de processos inválida.")
@@ -194,6 +193,22 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 users.append({"username": username, "groups": [str(g)[:64] for g in op.get("groups", ["users"])[:16]],
                               "home": str(op.get("home") or "/home/" + username)[:240],
                               "shell": str(op.get("shell") or "/bin/bash")[:80]})
+            if kind == "set_environment":
+                key = str(op.get("key", ""))
+                if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", key):
+                    raise ValueError("Nome de variável inválido.")
+                environment = world.setdefault("environment", {})
+                if op.get("delete"):
+                    environment.pop(key, None)
+                else:
+                    environment[key] = str(op.get("value", ""))[:2000]
+            if kind == "set_installed_software":
+                if current_user != "root":
+                    raise ValueError("É necessário root para alterar software instalado.")
+                packages = op.get("packages", [])
+                if not isinstance(packages, list) or len(packages) > 500:
+                    raise ValueError("Lista de software inválida.")
+                world["installed_software"] = [str(x)[:100] for x in packages]
             if kind == "set_hostname":
                 hostname = str(op.get("hostname", ""))
                 if current_user != "root":
