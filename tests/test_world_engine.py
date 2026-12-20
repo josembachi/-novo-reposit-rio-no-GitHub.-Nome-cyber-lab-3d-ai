@@ -70,6 +70,7 @@ class WorldEngineTests(unittest.TestCase):
 
     def test_operator_cannot_write_root(self):
         world = default_world()
+        world["filesystem"].append({"path": "/root", "type": "directory", "owner": "root", "group": "root", "mode": "0700", "content": ""})
         state = {"current_directory": "/home/operator", "current_user": "operator"}
         _, errors = apply_operations(world, state, [
             {"type": "create_file", "path": "/root/owned.txt", "content": "no"}
