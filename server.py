@@ -300,7 +300,7 @@ def call_virtual_terminal(command, world_id):
     updated = WORLD_STORE.save(world, state)
     exit_code = int(answer.get("exit_code", 0))
     if errors:
-        output = output.rstrip() + "\\n" + "\\n".join("ERROR: " + e for e in errors)
+        output = output.rstrip() + "\n" + "\n".join("ERROR: " + e for e in errors)
         exit_code = 1
     return {
         "ok": True,
