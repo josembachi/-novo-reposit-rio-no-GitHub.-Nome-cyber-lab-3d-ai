@@ -76,6 +76,34 @@ class WorldEngineTests(unittest.TestCase):
         self.assertTrue(errors)
         self.assertFalse(room["unlocked"])
 
+    def test_unlock_requires_code_in_readable_virtual_file(self):
+        world = validate_world(default_world())
+        world["filesystem"].append({
+            "path": "/home/operator/access.txt",
+            "type": "file",
+            "owner": "operator",
+            "group": "audit",
+            "mode": "0640",
+            "content": "ACCESS-CODE=LAB-7788"
+        })
+        state = {"current_directory": "/home/operator", "current_user": "operator"}
+        state, errors = apply_operations(world, state, [
+            {"type": "unlock_service", "port": 3306, "code": "LAB-7788"}
+        ])
+        self.assertEqual(errors, [])
+        service = next(s for s in world["network"]["machines"][0]["services"] if s["port"] == 3306)
+        room = next(r for r in world["rooms"] if r["port"] == 3306)
+        self.assertEqual(service["state"], "open")
+        self.assertTrue(room["unlocked"])
+
+    def test_unlock_rejects_invented_code(self):
+        world = validate_world(default_world())
+        state = {"current_directory": "/home/operator", "current_user": "operator"}
+        _, errors = apply_operations(world, state, [
+            {"type": "unlock_service", "port": 3306, "code": "MADE-UP"}
+        ])
+        self.assertTrue(errors)
+
 
 if __name__ == "__main__":
     unittest.main()
