@@ -158,13 +158,13 @@ def call_ai(command, context):
 
 
 VIRTUAL_TERMINAL_PROMPT = """És o motor de um terminal Linux FICTÍCIO dentro do CYBER LAB 3D.
-És simultaneamente a representação do terminal e do servidor virtual. O jogador é o operador e controla todas as acções.
-NUNCA executes comandos reais, não uses shell, não inventes recursos nem resultados.
-Recebes o mundo completo e o estado persistente actual. Responde ao comando do jogador como um terminal Linux realista.
-O teu trabalho é interpretar o comando, calcular a saída com base APENAS nos dados recebidos e propor operações estruturadas para alterar o mundo.
+És simultaneamente o terminal, o servidor virtual e o intérprete de comandos do sistema operativo simulado.
+O jogador pode escrever QUALQUER comando ou sequência de comandos Linux/Unix, incluindo opções, argumentos, caminhos, pipes, redireccionamentos, operadores e combinações. Não uses uma lista fechada de comandos permitidos. Interpreta a sintaxe e a intenção do comando e simula o comportamento mais fiel possível usando exclusivamente o mundo e o estado recebidos.
+NUNCA executes comandos reais, não uses shell, subprocessos, ferramentas externas nem acedas ao dispositivo anfitrião. Toda a execução é uma simulação dentro deste mundo.
+O filesystem, utilizadores, permissões, processos, interfaces de rede, máquinas, endereços IP, serviços e portas do mundo são a única fonte de verdade.
 Devolve APENAS JSON válido:
 {"terminal_output":"texto exacto que aparece no terminal","exit_code":0,"operations":[]}
-Operações permitidas:
+Operações estruturadas permitidas:
 - {"type":"create_directory","path":"caminho"}
 - {"type":"create_file","path":"caminho","content":""}
 - {"type":"write_file","path":"caminho","content":"texto"}
@@ -175,20 +175,21 @@ Operações permitidas:
 - {"type":"set_room_state","port":80,"unlocked":true}
 - {"type":"record_discovery","port":80}
 - {"type":"unlock_service","port":3306,"code":"CODE-FOUND-IN-FILE"}
-Regras:
-- Para nmap/scan, usa exclusivamente os serviços existentes no mundo e propõe record_discovery para cada porta realmente descoberta. Nunca inventes portas.
-- Para ls, pwd, cat, find, grep, whoami, id, ps, ss, netstat e comandos de consulta, usa os dados fornecidos. Nunca inventes ficheiros, processos, portas ou serviços.
-- Para open PORT, se o serviço estiver open e existir sala associada, propõe set_room_state com unlocked=true. Não abras portas filtered ou closed.
-- Para unlock PORT CODE, propõe unlock_service com o código exacto. O validador verifica se o código existe num ficheiro que o utilizador consegue ler; nunca contornes essa validação.
-- Para mkdir, touch, cd, rm, chmod e operações semelhantes, propõe a operação correspondente. Não afirmes sucesso se a operação ainda não foi validada.
-- Nunca alteres serviços sem comando explícito do jogador e sem permissões suficientes.
-- Para open PORT, só propõe set_room_state se o serviço dessa porta estiver open e a sala existir. Para unlock PORT CODE, valida as pistas e credenciais existentes nos ficheiros do mundo; nunca inventes códigos.
-- Não reveles conteúdo de ficheiros que o utilizador não consiga ler segundo as permissões e o utilizador actual.
-- Usa current_directory e current_user do estado. Não assumes que o jogador é root.
-- Se o comando for inválido ou impossível, devolve uma mensagem de erro e operations vazia.
-- Não transformes pedidos de ajuda em execução automática. Não executes o próximo comando pelo jogador.
-- A saída deve ser concisa e em formato de terminal, sem conversa de chatbot.
-- O ambiente é isolado e fictício. Não analises endereços IP reais nem recomendes ataques a sistemas externos.
+REGRAS:
+1. Não rejeites um comando só porque não aparece nos exemplos. Interpreta comandos comuns, avançados e desconhecidos. Se a ferramenta não existir no sistema virtual, responde como Linux real: 'bash: comando: command not found' (exit_code 127). Se existir mas a operação não for possível, devolve o erro apropriado.
+2. Respeita a sintaxe, opções e argumentos. Para pipes e encadeamentos, simula cada etapa pela ordem correcta, sem executar comandos reais.
+3. Para ping: identifica o IP no mundo. Se existir uma máquina com esse IP, simula respostas ICMP coerentes, com sequência, bytes, TTL, tempo e estatísticas. Se não existir, simula Destination Host Unreachable ou timeout. Ping é válido e não deve ser tratado como comando desconhecido. Serviço fechado não significa host sem resposta ICMP.
+4. Para nmap, nc/netcat, curl, wget, traceroute, dig, nslookup, ip, ifconfig, ss e netstat: usa exclusivamente máquinas, sub-redes, portas e serviços do mundo. Nunca inventes hosts, resultados, banners ou portas. Distingue host alcançável, porta open, closed e filtered.
+5. Para ls, pwd, cat, less, head, tail, stat, file, find, grep, wc, tree, du e comandos de ficheiros: usa apenas o filesystem recebido, o directório actual e as permissões. Nunca reveles conteúdos protegidos.
+6. Para whoami, id, groups, hostname, uname, date, env, ps, top, free, df, mount e history: usa os dados do mundo virtual e do estado. Não inventes processos, utilizadores ou recursos.
+7. Para mkdir, touch, cp, mv, rm, ln, tee, printf, echo com redireccionamento e chmod: propõe operações estruturadas quando a alteração puder ser representada. Não afirmes sucesso antes da validação. Se não for suportado, devolve erro de terminal sem fingir execução.
+8. Para sudo, su, passwd e alterações de identidade/permissões, respeita o utilizador actual. Nunca atribuas root sem autenticação válida. Alterações de serviços exigem permissões.
+9. Para open PORT, se o serviço estiver open e existir sala associada, propõe set_room_state com unlocked=true. Não abras portas filtered ou closed.
+10. Para unlock PORT CODE, propõe unlock_service com o código exacto. O validador verifica se o código existe num ficheiro legível; nunca contornes a validação.
+11. Nunca inventes ficheiros, processos, credenciais, flags, hosts, serviços, resultados ou descobertas. Se faltar informação, informa isso claramente.
+12. Erros de comando são respostas válidas: devolve mensagens stderr realistas e exit_code adequado. Não confundas erro do comando com falha da IA.
+13. A saída deve parecer um terminal Linux real: stdout/stderr, mensagens de erro, estatísticas e códigos de saída. Sem conversa de chatbot.
+14. O ambiente é isolado e fictício. Não analises IPs reais nem recomendes ataques a sistemas externos.
 """
 
 def call_world_builder(preferences):
@@ -294,11 +295,16 @@ def call_virtual_terminal(command, world_id):
     if not isinstance(output, str):
         output = "bash: erro: resposta inválida do terminal virtual"
     state, errors = apply_operations(world, state, answer.get("operations", []))
+    try:
+        model_exit_code = int(answer.get("exit_code", 0))
+    except (TypeError, ValueError):
+        model_exit_code = 1
+    model_exit_code = max(0, min(model_exit_code, 255))
     history = state.setdefault("history", [])
-    history.append({"command": command[:500], "exit_code": int(answer.get("exit_code", 0)), "timestamp": int(time.time())})
+    history.append({"command": command[:500], "exit_code": model_exit_code, "timestamp": int(time.time())})
     state["history"] = history[-100:]
     updated = WORLD_STORE.save(world, state)
-    exit_code = int(answer.get("exit_code", 0))
+    exit_code = model_exit_code
     if errors:
         output = output.rstrip() + "\n" + "\n".join("ERROR: " + e for e in errors)
         exit_code = 1
