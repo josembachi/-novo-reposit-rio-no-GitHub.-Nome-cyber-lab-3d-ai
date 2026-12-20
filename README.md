@@ -26,7 +26,7 @@ O motor valida:
 - Ficheiros: `ls`, `cat`, `touch`, `mkdir`, `rm`, `rmdir`, `cd`, `chmod`, `head`, `tail`, `wc`, `grep`, `find`, `stat`, `file`.
 - Sistema: `pwd`, `whoami`, `id`, `hostname`, `uname`, `ps`, `history`, `which`, `env`, `date`, `df`, `du`.
 - Rede: `ip`, `ifconfig`, `ping`, `nmap`, `ss`, `netstat`.
-- Outros: `echo`, `printf`, `true`, `false`, `clear`, `help`, `man`, `sudo`, `sleep`.
+- Outros: `echo`, `printf`, `true`, `false`, `clear`, `help`, `man`, `sudo`, `sleep`, `open`, `unlock`.
 
 **Limite actual:** esta versão implementa um subconjunto deliberado de Linux/Bash. Ainda não é uma implementação integral de Bash nem inclui todos os utilitários, expansões de variáveis, substituição de comandos, jobs, sinais, permissões POSIX completas ou todas as opções dos comandos. Os comandos não incluídos devolvem `command not found`. A compatibilidade será expandida com testes.
 
