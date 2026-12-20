@@ -173,8 +173,12 @@ Operações permitidas:
 - {"type":"chmod","path":"caminho","mode":"0644"}
 - {"type":"set_service_state","port":80,"state":"open|closed|filtered"}
 - {"type":"set_room_state","port":80,"unlocked":true}
+- {"type":"record_discovery","port":80}
 Regras:
-- Para ls, pwd, cat, find, grep, whoami, id, ps, ss, netstat, nmap e comandos de consulta, usa os dados fornecidos. Nunca inventes ficheiros, processos, portas ou serviços.
+- Para nmap/scan, usa exclusivamente os serviços existentes no mundo e propõe record_discovery para cada porta realmente descoberta. Nunca inventes portas.
+- Para ls, pwd, cat, find, grep, whoami, id, ps, ss, netstat e comandos de consulta, usa os dados fornecidos. Nunca inventes ficheiros, processos, portas ou serviços.
+- Para open PORT, se o serviço estiver open e existir sala associada, propõe set_room_state com unlocked=true. Não abras portas filtered ou closed.
+- Para unlock PORT CODE, só altera o estado do serviço e abre a sala se o código corresponder literalmente a uma pista existente num ficheiro acessível do mundo.
 - Para mkdir, touch, cd, rm, chmod e operações semelhantes, propõe a operação correspondente. Não afirmes sucesso se a operação ainda não foi validada.
 - Nunca alteres serviços sem comando explícito do jogador e sem permissões suficientes.
 - Para open PORT, só propõe set_room_state se o serviço dessa porta estiver open e a sala existir. Para unlock PORT CODE, valida as pistas e credenciais existentes nos ficheiros do mundo; nunca inventes códigos.
