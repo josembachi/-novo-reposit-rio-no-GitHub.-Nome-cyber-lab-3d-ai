@@ -242,7 +242,7 @@ def call_mission_help(world_id, last_command="", last_error=""):
     if isinstance(content, list):
         content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
     try:
-        answer = json.loads(re.sub(r"^\x60{3}(?:json)?\\s*|\\s*\x60{3}$", "", str(content).strip(), flags=re.I))
+        answer = json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", str(content).strip(), flags=re.I))
     except (json.JSONDecodeError, TypeError):
         raise RuntimeError("O módulo HELP devolveu uma resposta inválida.")
     return {
