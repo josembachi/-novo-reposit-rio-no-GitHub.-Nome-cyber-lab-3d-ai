@@ -912,7 +912,7 @@ async function runCommand(raw){
   lastTerminalError = '';
   cmdHistory.push(command);
   histIndex = cmdHistory.length;
-  if(command.toLowerCase() === 'clear'){ output.replaceChildren(); return; }
+  if(command === 'clear'){ output.replaceChildren(); return; }
   if(!activeWorldId){ log('ERRO: ainda não existe um mundo virtual criado pela IA.', 'bad'); return; }
   const user = activeWorldRecord?.state?.current_user || 'operator';
   const cwd = activeWorldRecord?.state?.current_directory || '/home/operator';
