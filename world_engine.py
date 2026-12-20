@@ -89,13 +89,13 @@ def ensure_linux_filesystem(world: dict[str, Any]) -> bool:
             machine_lines.append(ip + " " + hostname)
 
     generated_files = {
-        "/etc/os-release": 'NAME="CyberLab Linux"\\nPRETTY_NAME="CyberLab Linux Virtual Environment"\\nID=cyberlab\\nVERSION_ID="1.0"\\n',
-        "/etc/hostname": "cyberlab\\n",
-        "/etc/hosts": "\\n".join(machine_lines) + "\\n",
-        "/home/operator/.bashrc": "# CyberLab virtual shell profile\\nexport HOME=/home/operator\\nexport USER=operator\\nexport SHELL=/bin/bash\\n",
-        "/home/operator/.profile": "# Loaded by the virtual login shell\\n",
-        "/home/operator/README.txt": "Bem-vindo ao computador Linux virtual do CYBER LAB.\\nExplora o sistema de ficheiros e usa help para consultar os comandos disponíveis.\\n",
-        "/var/log/README": "Registos do sistema virtual CYBER LAB.\\n"
+        "/etc/os-release": 'NAME="CyberLab Linux"\nPRETTY_NAME="CyberLab Linux Virtual Environment"\nID=cyberlab\nVERSION_ID="1.0"\n',
+        "/etc/hostname": "cyberlab\n",
+        "/etc/hosts": "\n".join(machine_lines) + "\n",
+        "/home/operator/.bashrc": "# CyberLab virtual shell profile\nexport HOME=/home/operator\nexport USER=operator\nexport SHELL=/bin/bash\n",
+        "/home/operator/.profile": "# Loaded by the virtual login shell\n",
+        "/home/operator/README.txt": "Bem-vindo ao computador Linux virtual do CYBER LAB.\nExplora o sistema de ficheiros e usa help para consultar os comandos disponíveis.\n",
+        "/var/log/README": "Registos do sistema virtual CYBER LAB.\n"
     }
     for path, content in generated_files.items():
         if path not in by_path:
