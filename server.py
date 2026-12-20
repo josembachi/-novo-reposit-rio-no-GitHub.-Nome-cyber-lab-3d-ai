@@ -8,6 +8,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from world_engine import WorldStore, default_world, validate_world, DEFAULT_WORLD_ID
+from terminal_engine import apply_operations
 
 ROOT = Path(__file__).resolve().parent
 
@@ -150,6 +151,34 @@ def call_ai(command, context):
     return {"message": message[:1200], "actions": validate_actions(answer.get("actions"), context)}
 
 
+
+VIRTUAL_TERMINAL_PROMPT = """És o motor de um terminal Linux FICTÍCIO dentro do CYBER LAB 3D.
+És simultaneamente a representação do terminal e do servidor virtual. O jogador é o operador e controla todas as acções.
+NUNCA executes comandos reais, não uses shell, não inventes recursos nem resultados.
+Recebes o mundo completo e o estado persistente actual. Responde ao comando do jogador como um terminal Linux realista.
+O teu trabalho é interpretar o comando, calcular a saída com base APENAS nos dados recebidos e propor operações estruturadas para alterar o mundo.
+Devolve APENAS JSON válido:
+{"terminal_output":"texto exacto que aparece no terminal","exit_code":0,"operations":[]}
+Operações permitidas:
+- {"type":"create_directory","path":"caminho"}
+- {"type":"create_file","path":"caminho","content":""}
+- {"type":"write_file","path":"caminho","content":"texto"}
+- {"type":"delete_path","path":"caminho"}
+- {"type":"change_directory","path":"caminho"}
+- {"type":"chmod","path":"caminho","mode":"0644"}
+- {"type":"set_service_state","port":80,"state":"open|closed|filtered"}
+Regras:
+- Para ls, pwd, cat, find, grep, whoami, id, ps, ss, netstat, nmap e comandos de consulta, usa os dados fornecidos. Nunca inventes ficheiros, processos, portas ou serviços.
+- Para mkdir, touch, cd, rm, chmod e operações semelhantes, propõe a operação correspondente. Não afirmes sucesso se a operação ainda não foi validada.
+- Nunca alteres serviços sem comando explícito do jogador e sem permissões suficientes.
+- Não reveles conteúdo de ficheiros que o utilizador não consiga ler segundo as permissões e o utilizador actual.
+- Usa current_directory e current_user do estado. Não assumes que o jogador é root.
+- Se o comando for inválido ou impossível, devolve uma mensagem de erro e operations vazia.
+- Não transformes pedidos de ajuda em execução automática. Não executes o próximo comando pelo jogador.
+- A saída deve ser concisa e em formato de terminal, sem conversa de chatbot.
+- O ambiente é isolado e fictício. Não analises endereços IP reais nem recomendes ataques a sistemas externos.
+"""
+
 def call_world_builder(preferences):
     if not API_KEY:
         raise RuntimeError("AI_API_KEY não está configurada. O World Builder precisa de uma API de IA.")
@@ -187,6 +216,75 @@ def call_world_builder(preferences):
         return validate_world(json.loads(content))
     except (json.JSONDecodeError, ValueError, TypeError) as exc:
         raise RuntimeError("O mundo gerado pela IA não passou a validação: " + str(exc))
+
+
+
+def call_virtual_terminal(command, world_id):
+    if not API_KEY:
+        raise RuntimeError("AI_API_KEY não está configurada.")
+    record = WORLD_STORE.get(world_id)
+    if record is None:
+        raise RuntimeError("Mundo virtual não encontrado.")
+    world = record["world"]
+    state = record["state"]
+    payload_context = {
+        "world": world,
+        "state": state,
+        "command": command[:500]
+    }
+    payload = {
+        "model": MODEL,
+        "temperature": 0.1,
+        "max_tokens": 1400,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": VIRTUAL_TERMINAL_PROMPT},
+            {"role": "user", "content": json.dumps(payload_context, ensure_ascii=False)[:24000]}
+        ]
+    }
+    request = urllib.request.Request(
+        BASE_URL + "/chat/completions",
+        data=json_bytes(payload),
+        headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:700]
+        raise RuntimeError("Terminal IA HTTP " + str(exc.code) + ": " + detail)
+    except urllib.error.URLError as exc:
+        raise RuntimeError("Não foi possível contactar o fornecedor de IA: " + str(exc.reason))
+    content = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+    if isinstance(content, list):
+        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("O terminal IA devolveu uma resposta vazia.")
+    content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.I)
+    try:
+        answer = json.loads(content)
+    except json.JSONDecodeError:
+        raise RuntimeError("A resposta do terminal IA não é JSON válido.")
+    output = answer.get("terminal_output", "")
+    if not isinstance(output, str):
+        output = "bash: erro: resposta inválida do terminal virtual"
+    state, errors = apply_operations(world, state, answer.get("operations", []))
+    history = state.setdefault("history", [])
+    history.append({"command": command[:500], "exit_code": int(answer.get("exit_code", 0)), "timestamp": int(time.time())})
+    state["history"] = history[-100:]
+    updated = WORLD_STORE.save(world, state)
+    if errors:
+        output = output.rstrip() + "\\n" + "\\n".join("ERROR: " + e for e in errors)
+    return {
+        "ok": True,
+        "world_id": world_id,
+        "terminal_output": output[:6000],
+        "exit_code": int(answer.get("exit_code", 0)),
+        "current_directory": updated["state"].get("current_directory", "/"),
+        "current_user": updated["state"].get("current_user", "operator"),
+        "revision": updated["state"].get("filesystem_revision", 0)
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -239,6 +337,22 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if self.path == "/api/world/terminal":
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > MAX_BODY:
+                    self.send_json(413, {"error": "Pedido vazio ou demasiado grande."})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                command = body.get("command", "")
+                world_id = body.get("world_id", DEFAULT_WORLD_ID)
+                if not isinstance(command, str) or not command.strip() or len(command) > 500:
+                    self.send_json(400, {"error": "Comando vazio ou inválido."})
+                    return
+                if not isinstance(world_id, str):
+                    self.send_json(400, {"error": "Identificador do mundo inválido."})
+                    return
+                self.send_json(200, call_virtual_terminal(command.strip(), world_id))
+                return
             if self.path == "/api/world/create":
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > MAX_BODY:
