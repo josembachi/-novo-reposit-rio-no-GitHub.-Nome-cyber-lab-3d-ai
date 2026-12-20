@@ -163,7 +163,7 @@ button.exec{
 <div id="game"></div>
 
 <div class="hud top">
-  <div class="brand">CYBER LAB 3D<small>SIMULADOR DE PENTEST · ALVO 10.10.10.5</small></div>
+  <div class="brand">CYBER LAB 3D<small>SIMULADOR DE CIBERSEGURANÇA · MUNDO GERADO POR IA</small></div>
   <div class="top-right">
     <div class="top-actions">
       <button class="icon-btn" id="audioBtn" title="Ativar/Desativar som">🔊 SOM: ON</button>
@@ -239,7 +239,7 @@ button.exec{
     <ul>
       <li><b>W, A, S, D / Setas</b>: mover · <b>Rato / Toque</b>: olhar em redor</li>
       <li><b>E</b>: inspeccionar porta ou terminal dentro da sala</li>
-      <li><b>Terminal</b>: <code>nmap</code>, <code>open</code>, <code>ls</code>, <code>cat</code>, <code>unlock 3306 &lt;codigo&gt;</code></li>
+      <li><b>Terminal IA</b>: comandos Linux simulados, interpretados contra o mundo criado para esta missão</li>
       <li><b>Setas ↑ / ↓</b> no terminal: histórico de comandos</li>
     </ul>
     <label style="display:block;color:var(--cyan);font-size:11px;margin:12px 0 5px">DIFICULDADE</label>
@@ -628,14 +628,7 @@ function updateMissionHUD(){
 }
 
 function collectEvidence(d){
-  if(!foundFlags.has(d.flag)){
-    foundFlags.add(d.flag);
-    xp += d.port === 3306 ? 250 : 100;
-    sfx.ok();
-    toast(`Flag capturada: ${d.flag}`);
-    log(`[FLAG] ${d.flag} (+${d.port === 3306 ? 250 : 100} XP)`, 'good');
-    updateMissionHUD();
-  }
+  log(`Evidência visualizada: ${d.file}. Para ler e validar o conteúdo real, usa cat no terminal IA.`, 'cyan');
 }
 
 // ===== PAINEL DE INSPEÇÃO =====
@@ -696,209 +689,12 @@ function showServiceInterface(port, reason='Acesso ao serviço autorizado pela m
 }
 document.querySelector('#serviceClose').onclick = () => document.querySelector('#serviceOverlay').style.display='none';
 
-function getGameContext(){
-  return {
-    mission: {...missionState},
-    recentCommands: cmdHistory.slice(-10),
-    player: {position:{x:Number(camera.position.x.toFixed(2)),y:Number(camera.position.y.toFixed(2)),z:Number(camera.position.z.toFixed(2))},nearby:nearTarget ? {type:nearTarget.type,port:nearTarget.door.port} : null},
-    world: {target:'10.10.10.5 (fictício)', doors:doorData.map(d=>({port:d.port,service:d.service,state:d.state,isOpen:d.isOpen,file:d.file,description:d.desc})), openedRooms:[...openedRooms], inspectedRooms:[...inspectedRooms], foundFlags:[...foundFlags], scanned, mysqlUnlocked, xp},
-    safety:'Simulação local. Nunca executar scans reais, comandos do sistema ou acções fora deste jogo.'
-  };
-}
-
-async function askCyberAI(command){
-  const status=document.querySelector('#aiStatus');
-  if(aiBusy) return;
-  aiBusy=true; status.textContent='IA: A PENSAR…'; status.style.color='var(--amber)';
-  try{
-    const response=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command,context:getGameContext()})});
-    const data=await response.json();
-    if(!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-    if(typeof data.message==='string' && data.message.trim()) log(`[CYBER AI] ${data.message.trim()}`,'cyan');
-    for(const action of (Array.isArray(data.actions)?data.actions:[])) applyAIAction(action);
-    aiAvailable=true; status.textContent='IA: ONLINE'; status.style.color='var(--green)';
-  }catch(err){
-    status.textContent='IA: OFFLINE'; status.style.color='var(--red)';
-    if(!aiAvailable) log('IA indisponível. O jogo continua funcional em modo local. Configura a API no servidor e reinicia.','warn');
-    else log(`IA temporariamente indisponível: ${err.message}`,'warn');
-  }finally{aiBusy=false;}
-}
-
-function applyAIAction(action){
-  if(!action || typeof action!=='object') return;
-  if(action.type==='show_service_interface'){
-    const d=doorData.find(x=>x.port===Number(action.port));
-    if(d && d.isOpen) showServiceInterface(d.port, 'A IA contextualizou o serviço com base na missão activa.');
-  } else if(action.type==='open_door'){
-    const d=doorData.find(x=>x.port===Number(action.port));
-    if(d && scanned && d.state==='open' && !d.isOpen){
-      d.isOpen=true; openedRooms.add(d.port); xp+=50; sfx.door(); toast(`CYBER AI autorizou a abertura da porta ${d.port}`);
-      log(`A CYBER AI decidiu abrir a porta ${d.port} (${d.service}) de acordo com a missão.`, 'good');
-      updateMissionHUD(); showServiceInterface(d.port, 'A IA decidiu preparar esta interface com base na fase actual da missão.');
-    }
-  } else if(action.type==='show_hint' && typeof action.text==='string'){
-    log(`[PISTA DA IA] ${action.text.slice(0,350)}`,'warn');
-  } else if(action.type==='set_door_state'){
-    const d=doorData.find(x=>x.port===Number(action.port));
-    // A IA só pode reflectir estados já confirmados pela simulação; nunca inventar descobertas.
-    if(d && ['open','filtered','closed','unknown'].includes(action.state) && d.state===action.state) toast(`Estado confirmado: porta ${d.port} ${d.state}`);
-  }
-}
-
 async function checkAI(){
-  try{const r=await fetch('/api/health');const d=await r.json();aiAvailable=!!d.configured;const el=document.querySelector('#aiStatus');el.textContent=aiAvailable?'IA: ONLINE':'IA: CONFIGURAR';el.style.color=aiAvailable?'var(--green)':'var(--amber)';}
-  catch(_){const el=document.querySelector('#aiStatus');el.textContent='IA: SERVIDOR OFF';el.style.color='var(--red)';}
+  try{const r=await fetch('/api/health');const d=await r.json();aiAvailable=!!d.configured;const el=document.querySelector('#aiStatus');el.textContent=aiAvailable?'IA TERMINAL: PRONTA':'IA TERMINAL: CONFIGURAR';el.style.color=aiAvailable?'var(--green)':'var(--amber)';}
+  catch(_){const el=document.querySelector('#aiStatus');el.textContent='IA TERMINAL: SERVIDOR OFF';el.style.color='var(--red)';}
 }
 
 // ===== TERMINAL =====
-function runLocalCommand(raw){
-  const trimmed = raw.trim();
-  if(!trimmed) return;
-  cmdHistory.push(trimmed);
-  histIndex = cmdHistory.length;
-  log(`operator@cyberlab:~$ ${trimmed}`, 'cyan');
-
-  const parts = trimmed.split(/\s+/);
-  const cmd = parts[0].toLowerCase();
-
-  switch(cmd){
-    case 'help':
-      log('COMANDOS DISPONÍVEIS:', 'cyan');
-      log('  nmap -sV 10.10.10.5   reconhecimento de portas simulado');
-      log('  scan                  atalho rápido para o scan');
-      log('  open <porta>          abre fisicamente uma porta (22, 80, 443, 3306)');
-      log('  inspect <porta>       mostra detalhes do serviço');
-      log('  ls                    lista ficheiros descobertos');
-      log('  cat <ficheiro>        lê o conteúdo de um ficheiro');
-      log('  unlock 3306 <codigo>  desbloqueia a porta filtrada MySQL');
-      log('  status / whoami / back / clear');
-      break;
-
-    case 'whoami':
-      log('operator (Equipa de Auditoria · Nível de Treino)', 'good');
-      break;
-
-    case 'nmap':
-    case 'scan': {
-      scanTimers.forEach(clearTimeout);
-      scanTimers = [];
-      scanned = true;
-      sfx.scan();
-      log('A executar varrimento simulado em 10.10.10.5 ...', 'warn');
-      doorData.forEach((d, i) => {
-        const t = setTimeout(() => {
-          const st = (d.port === 3306 && !mysqlUnlocked) ? 'filtered' : 'open';
-          setDoorVisual(d, st);
-          log(`${d.port}/tcp   ${st.padEnd(9)} ${d.service}`, st === 'open' ? 'good' : 'warn');
-          if(i === doorData.length - 1){
-            xp = Math.max(xp, 100);
-            sfx.ok();
-            log('Varrimento concluído. Usa "open <porta>" para abrir uma sala.', 'good');
-            updateMissionHUD();
-          }
-        }, 300 * (i + 1));
-        scanTimers.push(t);
-      });
-      break;
-    }
-
-    case 'open': {
-      const p = Number(parts[1]);
-      const d = doorData.find(x => x.port === p);
-      if(!d){ log('Porta inválida. Usa: 22, 80, 443 ou 3306.', 'bad'); sfx.err(); break; }
-      if(!scanned){ log('Executa primeiro "nmap" ou "scan".', 'warn'); sfx.err(); break; }
-      if(d.state === 'filtered'){
-        log('Porta 3306 está FILTRADA. Encontra o código na sala 80 e usa: unlock 3306 <codigo>', 'bad');
-        sfx.err();
-        break;
-      }
-      if(!d.isOpen){
-        if(aiAvailable){
-          log(`Pedido enviado à CYBER AI: avaliar abertura da porta ${d.port} segundo a missão.`, 'warn');
-        } else {
-          d.isOpen = true; openedRooms.add(d.port); xp += 50; sfx.door();
-          toast(`Porta ${d.port} aberta em modo local`);
-          log(`Porta ${d.port} (${d.service}) aberta em modo local.`, 'good');
-          showServiceInterface(d.port, 'Interface preparada em modo local.');
-        }
-      } else {
-        log(`A porta ${d.port} já está aberta.`, 'dim');
-      }
-      updateMissionHUD();
-      break;
-    }
-
-    case 'unlock': {
-      const p = Number(parts[1]);
-      const code = (parts[2] || '').toUpperCase();
-      if(p !== 3306){ log('Uso: unlock 3306 <codigo>', 'warn'); break; }
-      if(code === 'DB-9942'){
-        mysqlUnlocked = true;
-        const d = doorData.find(x => x.port === 3306);
-        setDoorVisual(d, 'open');
-        d.isOpen = true;
-        openedRooms.add(3306);
-        sfx.ok();
-        sfx.door();
-        toast('Porta 3306 desbloqueada!');
-        log('Acesso autorizado! Porta 3306 (MYSQL) desbloqueada e aberta.', 'good');
-        showServiceInterface(3306, 'A base de dados foi desbloqueada pela condição definida na missão.');
-        updateMissionHUD();
-      } else {
-        sfx.err();
-        log('Código inválido. Dica: explora a sala 80 (HTTP).', 'bad');
-      }
-      break;
-    }
-
-    case 'inspect': {
-      const p = Number(parts[1]);
-      const d = doorData.find(x => x.port === p);
-      if(!d){ log('Indica uma porta válida: 22, 80, 443 ou 3306.', 'bad'); sfx.err(); break; }
-      inspectedRooms.add(d.port);
-      log(`${d.port}/tcp · ${d.service} · ${d.state.toUpperCase()}`, 'cyan');
-      log(d.desc);
-      if(d.isOpen) log(`Ficheiro disponível nesta sala: ${d.file}`, 'good');
-      break;
-    }
-
-    case 'ls': {
-      const openList = doorData.filter(d => d.isOpen);
-      if(!openList.length){ log('Nenhuma sala aberta ainda. Usa "open <porta>".', 'dim'); break; }
-      log(openList.map(d => `${d.file}  (sala ${d.port})`).join('\n'), 'cyan');
-      break;
-    }
-
-    case 'cat': {
-      const fname = (parts[1] || '').toLowerCase();
-      const d = doorData.find(x => x.file.toLowerCase() === fname && x.isOpen);
-      if(!d){ log('Ficheiro não encontrado ou sala fechada. Usa "ls".', 'bad'); sfx.err(); break; }
-      log(d.clue);
-      collectEvidence(d);
-      break;
-    }
-
-    case 'back':
-      camera.position.set(0, 1.7, 4);
-      yaw = 0; pitch = 0;
-      document.querySelector('#doorPanel').style.display = 'none';
-      log('Regressaste à entrada do corredor.', 'dim');
-      break;
-
-    case 'status':
-      log(`XP: ${xp} | Scan: ${scanned ? 'OK' : 'Pendente'} | Salas abertas: ${openedRooms.size}/4 | Flags: ${foundFlags.size}/4`, 'good');
-      break;
-
-    case 'clear':
-      output.innerHTML = '';
-      break;
-
-    default:
-      sfx.err();
-      log(`Comando "${cmd}" desconhecido. Escreve "help".`, 'bad');
-  }
-}
-
 function syncGeneratedWorld(record) {
   const world = record?.world;
   if(!world) return;
@@ -929,6 +725,7 @@ function syncGeneratedWorld(record) {
     setDoorVisual(door, door.state);
     door.label.sprite.position.set(door.side * 5.5, 3.35, door.z);
   }
+  document.querySelector('.term-head span').textContent = 'TERMINAL IA · ' + (world.name || 'CYBER LAB') + ' · ' + activeWorldId;
   missionState.id = world.mission?.id || 'MISSION';
   missionState.title = world.mission?.title || world.name;
   missionState.objective = world.mission?.objective || world.description || '';
