@@ -21,7 +21,11 @@ O motor valida:
 - Pipes (`|`), redireccionamentos (`>`, `>>`, `<`), sequência (`;`) e condições (`&&`, `||`).
 - Estado de processos, serviços, portas e máquinas do mundo virtual.
 
-### Ambiente Linux virtual inicial\n\nCada mundo recebe uma hierarquia de directórios Linux (incluindo `/bin`, `/etc`, `/home`, `/proc`, `/usr`, `/var` e outros), pastas pessoais em `/home/operator` (Desktop, Documents, Downloads, Pictures, projects, etc.) e ficheiros-base como `/etc/os-release`, `/etc/hosts`, `.bashrc` e `.profile`. A migração acrescenta apenas entradas em falta e preserva os ficheiros já existentes nos mundos guardados.\n\n### Comandos implementados nesta versão
+### Ambiente Linux virtual inicial 
+ 
+Cada mundo recebe uma hierarquia de directórios Linux (incluindo `/bin`, `/etc`, `/home`, `/proc`, `/usr`, `/var` e outros), pastas pessoais em `/home/operator` (Desktop, Documents, Downloads, Pictures, projects, etc.) e ficheiros-base como `/etc/os-release`, `/etc/hosts`, `.bashrc` e `.profile`. A migração acrescenta apenas entradas em falta e preserva os ficheiros já existentes nos mundos guardados. 
+ 
+### Comandos implementados nesta versão
 
 - Ficheiros: `ls`, `cat`, `touch`, `mkdir`, `rm`, `rmdir`, `cd`, `chmod`, `head`, `tail`, `wc`, `grep`, `find`, `stat`, `file`.
 - Sistema: `pwd`, `whoami`, `id`, `hostname`, `uname`, `ps`, `history`, `which`, `env`, `date`, `df`, `du`.
