@@ -3,7 +3,6 @@
 import json
 import os
 import re
-import shlex
 import time
 import uuid
 import urllib.error
@@ -251,7 +250,7 @@ def call_mission_help(world_id, last_command="", last_error=""):
         raise RuntimeError("O módulo HELP devolveu uma resposta inválida.")
     suggested = str(answer.get("suggested_command", "")).strip()[:180]
     if suggested:
-        segments = re.split(r"\\s*(?:\\|\\||&&|[;|])\\s*", suggested)
+        segments = re.split(r"\s*(?:\|\||&&|[;|])\s*", suggested)
         names = [re.match(r"^([A-Za-z0-9_.-]+)", part.strip()) for part in segments if part.strip()]
         if not names or any(match is None or match.group(1) not in INSTALLED_COMMANDS for match in names):
             suggested = ""
