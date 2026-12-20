@@ -1,0 +1,140 @@
+"""Validação e aplicação de operações do terminal virtual.
+
+Nenhuma função deste módulo chama subprocessos, shell ou comandos do sistema anfitrião.
+"""
+import posixpath
+from typing import Any
+
+
+ALLOWED_OPERATIONS = {
+    "create_directory", "create_file", "write_file", "delete_path",
+    "change_directory", "chmod", "set_service_state"
+}
+
+
+def virtual_path(path: str, cwd: str) -> str:
+    if not isinstance(path, str) or not path or "\x00" in path:
+        raise ValueError("Caminho virtual inválido.")
+    if any(part == ".." for part in path.split("/")):
+        raise ValueError("Caminhos com '..' não são permitidos.")
+    combined = path if path.startswith("/") else posixpath.join(cwd, path)
+    result = posixpath.normpath(combined)
+    if not result.startswith("/") or len(result) > 240:
+        raise ValueError("Caminho virtual fora dos limites.")
+    return result
+
+
+def _find_entry(filesystem: list[dict[str, Any]], path: str):
+    return next((entry for entry in filesystem if entry.get("path") == path), None)
+
+
+def _require_parent(filesystem: list[dict[str, Any]], path: str):
+    parent = posixpath.dirname(path) or "/"
+    entry = _find_entry(filesystem, parent)
+    if not entry or entry.get("type") != "directory":
+        raise ValueError(f"O directório pai '{parent}' não existe.")
+
+
+def _can_write(path: str, user: str) -> bool:
+    if user == "root":
+        return True
+    return path == "/tmp" or path.startswith("/tmp/") or path == "/home/operator" or path.startswith("/home/operator/")
+
+
+def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: Any):
+    """Aplica apenas operações permitidas e devolve (novo estado, erros)."""
+    if not isinstance(operations, list):
+        return state, ["A lista de operações da IA é inválida."]
+    filesystem = world.setdefault("filesystem", [])
+    current_user = str(state.get("current_user", "operator"))
+    cwd = str(state.get("current_directory", "/home/operator"))
+    errors = []
+
+    for op in operations[:12]:
+        if not isinstance(op, dict):
+            errors.append("Operação ignorada: formato inválido.")
+            continue
+        kind = op.get("type")
+        if kind not in ALLOWED_OPERATIONS:
+            errors.append("Operação ignorada: tipo não permitido.")
+            continue
+        try:
+            if kind in {"create_directory", "create_file", "write_file", "delete_path", "change_directory", "chmod"}:
+                path = virtual_path(op.get("path", ""), cwd)
+                existing = _find_entry(filesystem, path)
+
+                if kind == "change_directory":
+                    if not existing or existing.get("type") != "directory":
+                        raise ValueError(f"cd: '{path}': directório inexistente.")
+                    state["current_directory"] = path
+                    cwd = path
+                    continue
+
+                if kind == "create_directory":
+                    if existing:
+                        raise ValueError(f"mkdir: '{path}': já existe.")
+                    if not _can_write(path, current_user):
+                        raise ValueError("Permissão negada.")
+                    _require_parent(filesystem, path)
+                    filesystem.append({"path": path, "type": "directory", "owner": current_user, "group": current_user, "mode": "0755", "content": ""})
+                    continue
+
+                if kind == "create_file":
+                    if existing:
+                        raise ValueError(f"touch: '{path}': já existe.")
+                    if not _can_write(path, current_user):
+                        raise ValueError("Permissão negada.")
+                    _require_parent(filesystem, path)
+                    filesystem.append({"path": path, "type": "file", "owner": current_user, "group": current_user, "mode": "0644", "content": str(op.get("content", ""))[:100000]})
+                    continue
+
+                if kind == "write_file":
+                    if not existing or existing.get("type") != "file":
+                        raise ValueError(f"Ficheiro inexistente: {path}")
+                    if not _can_write(path, current_user):
+                        raise ValueError("Permissão negada.")
+                    existing["content"] = str(op.get("content", ""))[:100000]
+                    continue
+
+                if kind == "delete_path":
+                    if path == "/" or not existing:
+                        raise ValueError(f"Não é possível remover '{path}'.")
+                    if not _can_write(path, current_user):
+                        raise ValueError("Permissão negada.")
+                    prefix = path.rstrip("/") + "/"
+                    filesystem[:] = [entry for entry in filesystem if entry.get("path") != path and not entry.get("path", "").startswith(prefix)]
+                    if state.get("current_directory") == path or str(state.get("current_directory", "")).startswith(prefix):
+                        state["current_directory"] = "/home/operator"
+                    continue
+
+                if kind == "chmod":
+                    if not existing:
+                        raise ValueError(f"chmod: '{path}': ficheiro inexistente.")
+                    if current_user != "root" and existing.get("owner") != current_user:
+                        raise ValueError("Permissão negada.")
+                    mode = str(op.get("mode", ""))
+                    if not mode.isdigit() or len(mode) not in (3, 4):
+                        raise ValueError("Modo chmod inválido.")
+                    existing["mode"] = mode
+                    continue
+
+            if kind == "set_service_state":
+                if current_user != "root":
+                    raise ValueError("É necessário root para alterar serviços.")
+                port = int(op.get("port", 0))
+                new_state = str(op.get("state", ""))
+                if new_state not in {"open", "closed", "filtered"}:
+                    raise ValueError("Estado de serviço inválido.")
+                found = False
+                for machine in world.get("network", {}).get("machines", []):
+                    for service in machine.get("services", []):
+                        if int(service.get("port", -1)) == port:
+                            service["state"] = new_state
+                            found = True
+                if not found:
+                    raise ValueError(f"Serviço na porta {port} não existe neste mundo.")
+        except (ValueError, TypeError) as exc:
+            errors.append(str(exc))
+
+    state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
+    return state, errors
