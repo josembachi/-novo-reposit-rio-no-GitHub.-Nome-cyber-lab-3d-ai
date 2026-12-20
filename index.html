@@ -983,7 +983,8 @@ function configureInputMode(){
   const compactViewport = window.innerWidth <= 900;
   const touchCapable = coarsePointerQuery.matches || (navigator.maxTouchPoints > 0 && compactViewport);
   isTouchDevice = !!(touchCapable && compactViewport);
-  document.querySelector('#mobileControls').style.display = isTouchDevice ? 'block' : 'none';
+  const terminalExpanded=terminalBox.classList.contains('expanded');
+  document.querySelector('#mobileControls').style.display = isTouchDevice && !terminalExpanded ? 'block' : 'none';
   document.querySelector('#hint').textContent = isTouchDevice
     ? 'Arrasta no cenário para olhar · joystick para mover · ↑ para avançar'
     : 'WASD / setas: mover · rato: olhar · E: inspeccionar';
