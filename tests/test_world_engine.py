@@ -47,6 +47,34 @@ class WorldEngineTests(unittest.TestCase):
         ])
         self.assertTrue(any("directório pai" in error for error in errors))
 
+    def test_world_rooms_are_linked_to_service_ports(self):
+        world = validate_world(default_world())
+        room_ports = {room["port"] for room in world["rooms"]}
+        service_ports = {
+            service["port"]
+            for machine in world["network"]["machines"]
+            for service in machine["services"]
+        }
+        self.assertTrue(service_ports.issubset(room_ports))
+
+    def test_terminal_records_service_discovery(self):
+        world = validate_world(default_world())
+        state = {"current_directory": "/home/operator", "current_user": "operator", "discovered": []}
+        port = world["network"]["machines"][0]["services"][0]["port"]
+        state, errors = apply_operations(world, state, [{"type": "record_discovery", "port": port}])
+        self.assertEqual(errors, [])
+        self.assertIn(port, state["discovered"])
+
+    def test_room_only_opens_when_service_is_open(self):
+        world = validate_world(default_world())
+        state = {"current_directory": "/home/operator", "current_user": "operator"}
+        service = world["network"]["machines"][0]["services"][0]
+        room = next(room for room in world["rooms"] if room["port"] == service["port"])
+        service["state"] = "filtered"
+        _, errors = apply_operations(world, state, [{"type": "set_room_state", "port": service["port"], "unlocked": True}])
+        self.assertTrue(errors)
+        self.assertFalse(room["unlocked"])
+
 
 if __name__ == "__main__":
     unittest.main()
