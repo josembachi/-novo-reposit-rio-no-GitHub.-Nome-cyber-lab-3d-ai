@@ -327,6 +327,8 @@ document.querySelector('#audioBtn').onclick = () => {
 
 // ===== CENA THREE.JS =====
 const scene = new THREE.Scene();
+const generatedWorldGroup = new THREE.Group();
+scene.add(generatedWorldGroup);
 scene.background = new THREE.Color(0x030911);
 scene.fog = new THREE.FogExp2(0x030911, 0.028);
 
@@ -695,9 +697,66 @@ async function checkAI(){
 }
 
 // ===== TERMINAL =====
+function rebuildGeneratedWorldGeometry(world) {
+  while(generatedWorldGroup.children.length) {
+    const child = generatedWorldGroup.children.pop();
+    child.traverse?.(node => {
+      if(node.geometry) node.geometry.dispose();
+      if(node.material) {
+        const materials = Array.isArray(node.material) ? node.material : [node.material];
+        materials.forEach(material => {
+          if(material.map) material.map.dispose();
+          material.dispose();
+        });
+      }
+    });
+  }
+  const machines = world.network?.machines || [];
+  const rooms = (world.rooms || []).slice(0,4);
+  const makePart = (geometry, material, x, y, z) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x,y,z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    generatedWorldGroup.add(mesh);
+    return mesh;
+  };
+  rooms.forEach((room, index) => {
+    const service = machines.flatMap(machine => (machine.services || []).map(item => ({...item,machine})))
+      .find(item => Number(item.port) === Number(room.port));
+    if(!service) return;
+    const side = index % 2 === 0 ? -1 : 1;
+    const z = 1 - index * 9;
+    const x = side * 8.15;
+    const accent = index % 2 === 0 ? 0x4deaff : 0x57ff9b;
+    makePart(new THREE.BoxGeometry(4.2,.12,4.2), mat(0x102536,.65,.38,0x061d2a,.7), x,.08,z);
+    makePart(new THREE.BoxGeometry(3.9,.12,.12), mat(accent,.2,.3,accent,1.1), x,2.95,z-2.0);
+    makePart(new THREE.BoxGeometry(.12,2.9,.12), mat(accent,.2,.3,accent,.8), x-1.95,1.48,z);
+    makePart(new THREE.BoxGeometry(.12,2.9,.12), mat(accent,.2,.3,accent,.8), x+1.95,1.48,z);
+    const rack = makePart(new THREE.BoxGeometry(.95,2.25,.78), mat(0x101b29,.78,.28), x,1.25,z);
+    for(let led=0;led<5;led++) {
+      makePart(new THREE.BoxGeometry(.62,.045,.025), mat(led%2?0x57ff9b:accent,.1,.2,led%2?0x57ff9b:accent,1.5), x, .48+led*.34, z+.405);
+    }
+    const labelCanvas = document.createElement('canvas');
+    labelCanvas.width = 512; labelCanvas.height = 128;
+    const ctx = labelCanvas.getContext('2d');
+    ctx.fillStyle = '#061522'; ctx.fillRect(0,0,512,128);
+    ctx.strokeStyle = '#4deaff'; ctx.lineWidth = 5; ctx.strokeRect(4,4,504,120);
+    ctx.fillStyle = '#eefdff'; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(String(room.name || service.machine.hostname || 'SALA').slice(0,26),256,48);
+    ctx.fillStyle = '#57ff9b'; ctx.font = 'bold 24px monospace';
+    ctx.fillText(service.port + '/TCP · ' + String(service.service).toUpperCase().slice(0,18),256,88);
+    const texture = new THREE.CanvasTexture(labelCanvas);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true}));
+    sprite.position.set(x,3.35,z); sprite.scale.set(3.4,.85,1);
+    generatedWorldGroup.add(sprite);
+  });
+}
+
 function syncGeneratedWorld(record) {
   const world = record?.world;
   if(!world) return;
+  rebuildGeneratedWorldGeometry(world);
   const services = (world.network?.machines || []).flatMap(machine =>
     (machine.services || []).map(service => ({...service, machine}))
   ).sort((a,b) => Number(a.port)-Number(b.port));
