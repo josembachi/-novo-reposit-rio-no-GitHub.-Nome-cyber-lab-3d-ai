@@ -12,7 +12,7 @@ Simulador educativo de cibersegurança com um mundo 3D fictício, um servidor vi
 
 ## Como funciona o terminal
 
-O terminal utiliza `virtual_shell.py`, um interpretador determinístico com filesystem Linux virtual inicializado e persistente. Isto é importante: as regras essenciais do terminal não dependem de a IA adivinhar se um comando está correcto.
+O terminal utiliza `virtual_shell.py`, um terminal generativo conduzido pela CYBER AI. A IA interpreta os comandos, cria e altera o sistema operativo virtual e persiste as suas próprias decisões em SQLite. Não existe uma whitelist fixa de comandos nem uma árvore de pastas injectada pelo validador.
 
 O motor valida:
 - Maiúsculas/minúsculas nos nomes dos comandos (`ls` funciona; `LS` não é o mesmo executável).
@@ -23,9 +23,15 @@ O motor valida:
 
 ### Ambiente Linux virtual inicial
 
-Cada mundo recebe uma hierarquia de directórios Linux (incluindo `/bin`, `/etc`, `/home`, `/proc`, `/usr`, `/var` e outros), pastas pessoais em `/home/operator` (Desktop, Documents, Downloads, Pictures, projects, etc.) e ficheiros-base como `/etc/os-release`, `/etc/hosts`, `.bashrc` e `.profile`. A migração acrescenta apenas entradas em falta e preserva os ficheiros já existentes nos mundos guardados.
+O AI World Builder cria a hierarquia inicial, utilizadores, ficheiros de configuração, ferramentas e processos para cada mundo. O validador não acrescenta pastas nem ficheiros. A CYBER AI do terminal pode continuar a criar, alterar e remover elementos, e todas as decisões aceites ficam guardadas no estado persistente.
 
-### Comandos implementados nesta versão
+### Terminal generativo
+
+A CYBER AI interpreta qualquer comando Linux que o jogador introduza. Decide, com base no sistema virtual que ela própria construiu, se o programa existe e qual seria o resultado. Quando inventa um elemento plausível ainda não definido, tem de o materializar em operações estruturadas para que continue a existir nos comandos seguintes. O histórico e as notas de memória são enviados novamente à IA em cada pedido. A missão nunca limita os comandos.
+
+As operações são validadas pelo servidor e nunca são executadas no Android/Kali anfitrião. Sem `AI_API_KEY`, o terminal generativo não funciona e apresenta um erro explícito, em vez de fingir que executou comandos.
+
+### Compatibilidade legada
 
 - Ficheiros: `ls`, `cat`, `touch`, `mkdir`, `rm`, `rmdir`, `cd`, `chmod`, `head`, `tail`, `wc`, `grep`, `find`, `stat`, `file`.
 - Sistema: `pwd`, `whoami`, `id`, `hostname`, `uname`, `ps`, `history`, `which`, `env`, `date`, `df`, `du`.
@@ -39,7 +45,7 @@ Cada mundo recebe uma hierarquia de directórios Linux (incluindo `/bin`, `/etc`
 - `server.py`: API HTTP, AI World Builder, persistência e integração do terminal/HELP.
 - `world_engine.py`: validação do mundo e armazenamento SQLite.
 - `terminal_engine.py`: validação de operações do mundo e regras de estado.
-- `virtual_shell.py`: lexer, parser e comandos Linux simulados, sem shell real.
+- `virtual_shell.py`: interpretador determinístico legado, mantido para testes; o terminal principal é conduzido pela CYBER AI.
 - `index.html`: interface 3D, controlos, terminal e painel HELP.
 - `tests/`: testes unitários da persistência, mundo, permissões e terminal.
 - `.github/workflows/python-checks.yml`: compilação Python, verificação de sintaxe JavaScript e testes automáticos.
@@ -52,7 +58,7 @@ Cada mundo recebe uma hierarquia de directórios Linux (incluindo `/bin`, `/etc`
 - Chave de API compatível com OpenAI Chat Completions para criar mundos com IA e usar o HELP contextual.
 - Internet para contactar o fornecedor de IA e carregar Three.js através de CDN.
 
-Os comandos virtuais básicos são interpretados localmente pelo motor do jogo e não precisam de enviar cada comando para um modelo de IA.
+Cada comando do terminal é interpretado pela CYBER AI e requer uma chave API e ligação ao fornecedor configurado.
 
 ## Instalação no Termux
 
@@ -86,7 +92,7 @@ CYBER_PORT=8080
 
 A chave fica apenas no servidor. Nunca a coloques no HTML nem no GitHub.
 
-A chave é necessária para gerar mundos com IA e pedir ajuda contextual. O endpoint `/api/health` informa se existe uma chave configurada, mas não garante que o fornecedor a aceite ou que exista saldo.
+A chave é necessária para gerar mundos, interpretar comandos do terminal e pedir ajuda contextual. O endpoint `/api/health` informa se existe uma chave configurada, mas não garante que o fornecedor a aceite ou que exista saldo.
 
 ## Como jogar
 
@@ -115,7 +121,7 @@ cat notas.txt | grep nota
 - `POST /api/world/create`: cria e guarda um mundo.
 - `GET /api/world?world_id=...`: consulta mundo e estado.
 - `GET /api/world/list`: lista mundos guardados.
-- `POST /api/world/terminal`: interpreta um comando no terminal virtual.
+- `POST /api/world/terminal`: envia o comando à CYBER AI, valida as operações e persiste o resultado.
 - `POST /api/world/help`: pede ajuda contextual sem executar comandos.
 
 ## Segurança
@@ -142,6 +148,6 @@ O GitHub Actions executa também `node --check` no JavaScript da interface. A ex
 - Uma excepção interna do interpretador é convertida numa mensagem de erro de terminal e o histórico é guardado, em vez de deixar o pedido sem resposta.
 - A interface distingue a execução do comando da actualização do painel 3D. Se o comando já foi executado e a actualização visual falhar, isso é apresentado como aviso separado.
 - A interface tem um limite de espera de 20 segundos e apresenta explicitamente o timeout, em vez de permanecer indefinidamente em «A PROCESSAR».
-- Comandos POSIX que terminam normalmente sem stdout (por exemplo, `mkdir`, `touch` e `cd`) mostram uma confirmação visual discreta com o código de saída.
+- Comandos sem stdout mostram uma confirmação visual discreta com o código de saída.
 
 **Limitação importante:** esta versão continua a usar um interpretador Linux virtual, não um kernel Linux completo nem uma distribuição Kali/Ubuntu integral. Comandos que ainda não estejam implementados não passam magicamente a existir; devolvem o erro normal de comando não encontrado. A execução de qualquer ferramenta nova deve ser adicionada ao ambiente virtual e coberta por testes, sem executar comandos no Android ou no sistema anfitrião.
