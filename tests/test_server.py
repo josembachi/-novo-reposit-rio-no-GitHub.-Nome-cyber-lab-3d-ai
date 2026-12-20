@@ -87,6 +87,18 @@ class WorldBuilderRetryTests(unittest.TestCase):
             self.assertEqual(len(saved["state"]["history"]), 2)
             self.assertEqual(saved["state"]["terminal_memory"][0]["note"], "A pasta /var foi criada.")
 
+    def test_ai_actions_accept_ports_from_generated_world(self):
+        context = {
+            "world": {
+                "scanned": True,
+                "doors": [{"port": 8443, "state": "open", "isOpen": False}]
+            }
+        }
+        actions = server.validate_actions([
+            {"type": "open_door", "port": 8443}
+        ], context)
+        self.assertEqual(actions, [{"type": "open_door", "port": 8443}])
+
     def test_world_builder_repairs_missing_operator_home(self):
         first = default_world()
         second = self.valid_world()
