@@ -348,6 +348,9 @@ let scanTimers = [];
 const cmdHistory = [];
 let histIndex = -1;
 const mobileMove = {};
+let autoTravelTarget = null;
+let autoTravelLastPosition = null;
+let autoTravelStall = 0;
 
 // ===== ÁUDIO SINTETIZADO (WEB AUDIO API) =====
 function initAudio(){
@@ -1001,10 +1004,15 @@ coarsePointerQuery.addEventListener?.('change', configureInputMode);
 
 mobileMove.back=mobileMove.left=mobileMove.right=0;
 const forwardButton=document.querySelector('#mobileForwardBtn');
-const pressForward=event=>{event.preventDefault();mobileMove.forward=1;forwardButton.setPointerCapture?.(event.pointerId);};
-const releaseForward=event=>{if(event)event.preventDefault();mobileMove.forward=0;};
-forwardButton.addEventListener('pointerdown',pressForward);
-['pointerup','pointercancel','lostpointercapture'].forEach(type=>forwardButton.addEventListener(type,releaseForward));
+forwardButton.addEventListener('click',event=>{
+  event.preventDefault();
+  if(autoTravelTarget){autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');return;}
+  const aim=getAimTravelDirection();
+  autoTravelTarget=aimPoint.clone();
+  autoTravelLastPosition=camera.position.clone();
+  autoTravelStall=0;
+  forwardButton.classList.add('active');
+});
 document.querySelector('#mobileInspectBtn').addEventListener('click',()=>{if(nearTarget)showPanel(nearTarget);});
 
 let lastTouch=null;
@@ -1214,7 +1222,15 @@ function animate(){
   const backwardInput=Math.max(keys.s||keys.arrowdown?1:0,Number(mobileMove.back)||0);
   const rightInput=Math.max(keys.d||keys.arrowright?1:0,Number(mobileMove.right)||0);
   const leftInput=Math.max(keys.a||keys.arrowleft?1:0,Number(mobileMove.left)||0);
-  if(isTouchDevice && forwardInput>0){
+  if(isTouchDevice && autoTravelTarget){
+    const destination=new THREE.Vector3(autoTravelTarget.x,camera.position.y,autoTravelTarget.z);
+    const remaining=camera.position.distanceTo(destination);
+    if(remaining<=1.45){
+      autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');
+    }else{
+      move.subVectors(destination,camera.position).setY(0).normalize();
+    }
+  }else if(isTouchDevice && forwardInput>0){
     const aim=getAimTravelDirection();
     if(aim.distance>1.45)move.copy(aim.direction);
   }else{
@@ -1228,6 +1244,13 @@ function animate(){
     const intensity=Math.min(1,move.length());
     move.normalize().multiplyScalar(5.8 * intensity * dt);
     const next = clampPlayer(camera.position.x + move.x, camera.position.z + move.z);
+    const moved=Math.hypot(next.x-camera.position.x,next.z-camera.position.z);
+    if(isTouchDevice && autoTravelTarget){
+      if(moved<0.0005)autoTravelStall++;else autoTravelStall=0;
+      if(autoTravelStall>8){
+        autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');
+      }
+    }
     camera.position.x = next.x;
     camera.position.z = next.z;
     bobPhase += dt * 10;
