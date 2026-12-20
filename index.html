@@ -221,12 +221,12 @@ button.exec{
     </div>
   </div>
   <div id="output">
-    <div class="line good">CYBER LAB 3D v2.0 — laboratório de treino iniciado.</div>
-    <div class="line dim">Escreve "help" para ver todos os comandos. Tudo aqui é simulação local e segura.</div>
+    <div class="line good">CYBER LAB 3D + CYBER AI — à espera da criação de um mundo.</div>
+    <div class="line dim">Escolhe a missão. A IA vai construir o mundo virtual e assumir o terminal.</div>
   </div>
   <form class="inputrow" id="form">
     <span class="prompt">operator@cyberlab:~$</span>
-    <input id="command" autocomplete="off" spellcheck="false" placeholder="introduz um comando (ex: nmap -sV 10.10.10.5)..." aria-label="Comando">
+    <input id="command" autocomplete="off" spellcheck="false" placeholder="comando para o terminal IA (ex: help, nmap, ls, cat...)" aria-label="Comando">
     <button class="exec" type="submit">EXECUTAR</button>
   </form>
 </div>
@@ -921,6 +921,8 @@ document.querySelector('#start').onclick = async () => {
     if(!activeWorldId) throw new Error('A IA não devolveu um identificador de mundo.');
     activeWorldRecord = data;
     syncGeneratedWorld(data);
+    document.querySelector('#status').textContent = '● MUNDO VIRTUAL ONLINE';
+    document.querySelector('#aiStatus').textContent = 'IA TERMINAL: ONLINE';
     document.querySelector('#welcome').style.display = 'none';
     if(!isTouchDevice) renderer.domElement.requestPointerLock?.();
     log('CYBER LAB: mundo virtual criado pela IA.', 'good');
