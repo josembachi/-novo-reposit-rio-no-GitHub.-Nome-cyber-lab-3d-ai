@@ -233,6 +233,9 @@ def validate_world(spec: Any) -> dict[str, Any]:
     clean = {
         "world_id": re.sub(r"[^A-Za-z0-9_-]", "", str(spec.get("world_id") or "LAB-" + uuid.uuid4().hex[:8].upper()))[:48],
         "name": str(spec.get("name") or "Cyber Lab")[:100],
+        "hostname": str(spec.get("hostname") or "cyberlab")[:63],
+        "installed_software": [str(x)[:100] for x in (spec.get("installed_software") or [])[:500]],
+        "environment": {str(k)[:128]: str(v)[:2000] for k, v in (spec.get("environment") or {}).items() if isinstance(k, str)} if isinstance(spec.get("environment"), dict) else {},
         "difficulty": str(spec.get("difficulty") or "intermediate")[:24],
         "description": str(spec.get("description") or "")[:1000],
         "network": {
@@ -274,7 +277,7 @@ class WorldStore:
 
     def save(self, spec: dict[str, Any], state: dict[str, Any] | None = None):
         spec = validate_world(spec)
-        state = state or {"current_directory": "/", "current_user": "operator", "discovered": [], "history": []}
+        state = state or {"current_directory": "/", "current_user": "operator", "discovered": [], "history": [], "terminal_memory": []}
         now = _now()
         with self._connect() as conn:
             conn.execute("""
