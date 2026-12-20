@@ -174,14 +174,18 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                         raise ValueError("Permissões iniciais inválidas: " + path)
                     prepared.append((path, kind_entry, item, mode))
                 # Ordenar por profundidade torna o bootstrap independente da ordem
-                # em que o modelo devolve as entradas.
+                # em que o modelo devolve as entradas. Validar tudo antes de mutar
+                # o filesystem evita instalações iniciais parcialmente aplicadas.
                 prepared.sort(key=lambda row: (row[0].count("/"), row[0]))
+                planned = {entry.get("path"): entry.get("type") for entry in filesystem}
                 for path, kind_entry, item, mode in prepared:
-                    if _find_entry(filesystem, path):
+                    if path in planned:
                         raise ValueError("Caminho inicial já existente: " + path)
-                    parent = _find_entry(filesystem, posixpath.dirname(path) or "/")
-                    if not parent or parent.get("type") != "directory":
+                    parent_path = posixpath.dirname(path) or "/"
+                    if planned.get(parent_path) != "directory":
                         raise ValueError("Directório pai inicial inexistente: " + path)
+                    planned[path] = kind_entry
+                for path, kind_entry, item, mode in prepared:
                     filesystem.append({
                         "path": path, "type": kind_entry,
                         "owner": str(item.get("owner", "root"))[:64],
