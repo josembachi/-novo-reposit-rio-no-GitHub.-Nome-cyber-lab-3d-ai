@@ -183,5 +183,31 @@ class VirtualShellTests(unittest.TestCase):
         self.assertIsNone(next((x for x in self.world["filesystem"] if x["path"] == "/home/operator/project/a.txt"), None))
 
 
+    def test_nmap_records_discovered_ports(self):
+        result = self.run_cmd("nmap -p 22,80 10.10.10.5")
+        self.assertEqual(result["exit_code"], 0)
+        self.assertIn(22, self.state.get("discovered", []))
+        self.assertIn(80, self.state.get("discovered", []))
+
+    def test_open_requires_open_service(self):
+        result = self.run_cmd("open 22")
+        self.assertEqual(result["exit_code"], 0)
+        room = next(room for room in self.world["rooms"] if room["port"] == 22)
+        self.assertTrue(room["unlocked"])
+        denied = self.run_cmd("open 3306")
+        self.assertEqual(denied["exit_code"], 1)
+
+    def test_unlock_requires_virtual_evidence(self):
+        self.world["filesystem"].append({
+            "path": "/home/operator/backup_config.txt", "type": "file",
+            "owner": "operator", "group": "audit", "mode": "0640",
+            "content": "MYSQL_ACCESS=DB-9942"
+        })
+        result = self.run_cmd("unlock 3306 DB-9942")
+        self.assertEqual(result["exit_code"], 0)
+        service = next(s for m in self.world["network"]["machines"] for s in m["services"] if s["port"] == 3306)
+        self.assertEqual(service["state"], "open")
+
+
 if __name__ == "__main__":
     unittest.main()
