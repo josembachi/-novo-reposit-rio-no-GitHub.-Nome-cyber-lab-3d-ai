@@ -219,6 +219,30 @@ def validate_world(spec: Any) -> dict[str, Any]:
         if not any(room["port"] == port for room in clean_rooms):
             clean_rooms.append({"id": f"room-port-{port}", "name": f"Sala do serviço {port}", "port": port, "unlocked": False})
 
+    mission = spec.get("mission") if isinstance(spec.get("mission"), dict) else {}
+    briefing = mission.get("briefing") if isinstance(mission.get("briefing"), dict) else {}
+    actual_ips = [machine["ip"] for machine in clean_machines]
+    actual_subnets = [str(x)[:64] for x in (network.get("subnets") or [])[:32]]
+    # O briefing nunca pode divergir dos alvos que existem realmente no mundo.
+    briefing = {
+        "situation": str(briefing.get("situation") or spec.get("description") or "Investiga o laboratório virtual.")[:700],
+        "target_ips": actual_ips,
+        "primary_target_ip": actual_ips[0],
+        "scope": actual_subnets,
+        "starting_point": str(briefing.get("starting_point") or "Terminal Kali do laboratório virtual.")[:300],
+        "known_information": [str(x)[:300] for x in (briefing.get("known_information") or [])[:12]],
+        "tasks": [str(x)[:300] for x in (briefing.get("tasks") or [str(mission.get("objective") or "Identificar os serviços do alvo.")])[:12]],
+        "success_criteria": [str(x)[:300] for x in (briefing.get("success_criteria") or ["Concluir os objectivos da missão e confirmar as descobertas no terminal."])[:8]]
+    }
+    mission_clean = {
+        "id": str(mission.get("id") or "MISSION-01")[:64],
+        "title": str(mission.get("title") or "Exploração")[:160],
+        "objective": str(mission.get("objective") or "Investigar o ambiente virtual.")[:1000],
+        "status": str(mission.get("status") or "active")[:24],
+        "completed": mission.get("completed") if isinstance(mission.get("completed"), list) else [],
+        "briefing": briefing
+    }
+
     clean = {
         "world_id": re.sub(r"[^A-Za-z0-9_-]", "", str(spec.get("world_id") or "LAB-" + uuid.uuid4().hex[:8].upper()))[:48],
         "name": str(spec.get("name") or "Cyber Lab")[:100],
@@ -232,9 +256,7 @@ def validate_world(spec: Any) -> dict[str, Any]:
         "filesystem": files,
         "processes": processes,
         "rooms": clean_rooms,
-        "mission": spec.get("mission") if isinstance(spec.get("mission"), dict) else {
-            "id": "MISSION-01", "title": "Exploração", "objective": "Investigar o ambiente.", "status": "active", "completed": []
-        }
+        "mission": mission_clean
     }
     return clean
 
