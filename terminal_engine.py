@@ -70,7 +70,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
         return state, ["A lista de operações da IA é inválida."]
     filesystem = world.setdefault("filesystem", [])
     current_user = str(state.get("current_user", "operator"))
-    cwd = str(state.get("current_directory", "/home/operator"))
+    cwd = str(state.get("current_directory", "/"))
     errors = []
 
     for op in operations[:100]:
@@ -107,7 +107,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 if kind == "create_file":
                     if existing:
                         raise ValueError(f"touch: '{path}': já existe.")
-                    if not _can_write(path, current_user):
+                    if not _can_write(world, path, current_user):
                         raise ValueError("Permissão negada.")
                     _require_parent(filesystem, path)
                     filesystem.append({"path": path, "type": "file", "owner": current_user, "group": current_user, "mode": "0644", "content": str(op.get("content", ""))[:100000]})
