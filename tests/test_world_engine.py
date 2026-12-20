@@ -31,6 +31,28 @@ class WorldEngineTests(unittest.TestCase):
         self.assertFalse(ensure_linux_filesystem(world))
         self.assertEqual([entry["path"] for entry in world["filesystem"]], ["/"])
 
+    def test_ai_can_bootstrap_and_persist_its_own_filesystem(self):
+        world = default_world()
+        state = {"current_directory": "/", "current_user": "operator", "history": []}
+        state, errors = apply_operations(world, state, [{
+            "type": "bootstrap_filesystem",
+            "entries": [
+                {"path": "/home", "type": "directory", "owner": "root", "group": "root", "mode": "0755"},
+                {"path": "/home/operator", "type": "directory", "owner": "operator", "group": "operator", "mode": "0750"},
+                {"path": "/home/operator/created-by-ai", "type": "directory", "owner": "operator", "group": "operator", "mode": "0755"},
+                {"path": "/home/operator/created-by-ai/note.txt", "type": "file", "owner": "operator", "group": "operator", "mode": "0644", "content": "memória persistente"}
+            ]
+        }])
+        self.assertEqual(errors, [])
+        self.assertTrue(state["filesystem_bootstrapped"])
+        self.assertIn("/home/operator/created-by-ai/note.txt", [x["path"] for x in world["filesystem"]])
+        state["history"] = [{"command": "ls", "output": "created-by-ai"}]
+        _, second_errors = apply_operations(world, state, [{
+            "type": "bootstrap_filesystem",
+            "entries": [{"path": "/var", "type": "directory"}]
+        }])
+        self.assertTrue(second_errors)
+
     def test_virtual_mkdir_and_cd(self):
         world = default_world()
         world["filesystem"].extend([
