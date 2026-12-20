@@ -209,7 +209,11 @@ def validate_world(spec: Any) -> dict[str, Any]:
             "id": room_id,
             "name": str(room.get("name") or room_id)[:100],
             "port": room_port,
-            "unlocked": bool(room.get("unlocked", False))
+            "unlocked": bool(room.get("unlocked", False)) and any(
+                service["port"] == room_port and service["state"] == "open"
+                for machine in clean_machines
+                for service in machine["services"]
+            )
         })
     for index, port in enumerate(all_ports):
         if not any(room["port"] == port for room in clean_rooms):
