@@ -18,6 +18,18 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python files
-        run: python -m compileall -q server.py world_engine.py terminal_engine.py
+        run: python -m compileall -q server.py world_engine.py terminal_engine.py virtual_shell.py
+      - name: Validate browser JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script[^>]*>(.*?)</script>", html, flags=re.S | re.I)
+          if not scripts:
+              raise SystemExit("No JavaScript script block found")
+          Path("/tmp/cyberlab-inline.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/cyberlab-inline.js
       - name: Run tests
         run: python -m unittest discover -s tests -v
