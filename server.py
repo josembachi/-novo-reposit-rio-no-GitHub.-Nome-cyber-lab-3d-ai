@@ -227,8 +227,18 @@ def call_virtual_terminal(command, world_id):
         raise RuntimeError("Mundo virtual não encontrado.")
     world = record["world"]
     state = record["state"]
+    # Não enviar conteúdos protegidos ao modelo quando o jogador não tem acesso.
+    world_for_ai = json.loads(json.dumps(world))
+    active_user = str(state.get("current_user", "operator"))
+    if active_user != "root":
+        for entry in world_for_ai.get("filesystem", []):
+            path = str(entry.get("path", ""))
+            mode = str(entry.get("mode", "0000"))
+            other_read = len(mode) >= 3 and mode[-1].isdigit() and (int(mode[-1]) & 4) != 0
+            if path == "/root" or path.startswith("/root/") or (entry.get("type") == "file" and entry.get("owner") != active_user and not other_read):
+                entry["content"] = "[CONTEÚDO PROTEGIDO: PERMISSÃO INSUFICIENTE]"
     payload_context = {
-        "world": world,
+        "world": world_for_ai,
         "state": state,
         "command": command[:500]
     }
