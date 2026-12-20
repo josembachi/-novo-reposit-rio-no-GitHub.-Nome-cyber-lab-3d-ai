@@ -7,6 +7,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from world_engine import WorldStore, default_world, validate_world, DEFAULT_WORLD_ID
 
 ROOT = Path(__file__).resolve().parent
 
@@ -31,6 +32,34 @@ API_KEY = os.getenv("AI_API_KEY", "").strip()
 BASE_URL = os.getenv("AI_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
 MODEL = os.getenv("AI_MODEL", "openai/gpt-4o-mini").strip()
 MAX_BODY = 32000
+WORLD_STORE = WorldStore(ROOT / "data" / "cyberlab.db")
+
+WORLD_BUILDER_PROMPT = """És o AI World Builder do CYBER LAB 3D, um simulador educativo de cibersegurança.
+Cria um mundo virtual ORIGINAL, internamente coerente e totalmente fictício com base nas preferências do utilizador.
+Devolve APENAS JSON válido, sem Markdown, com esta estrutura:
+{
+ "world_id":"LAB-XXXXXXXX",
+ "name":"nome",
+ "difficulty":"easy|intermediate|hard|expert",
+ "description":"descrição",
+ "network":{"subnets":["10.10.10.0/24"],"machines":[{"id":"server-01","hostname":"web-01","ip":"10.10.10.5","os":"Linux","services":[{"port":22,"protocol":"tcp","service":"ssh","version":"OpenSSH","state":"open"}]}]},
+ "users":[{"username":"operator","groups":["audit"],"home":"/home/operator","shell":"/bin/bash"}],
+ "filesystem":[{"path":"/","type":"directory","owner":"root","group":"root","mode":"0755","content":""}],
+ "processes":[{"pid":1,"user":"root","name":"init","state":"running"}],
+ "rooms":[{"id":"room-1","name":"Sala de servidores","unlocked":true}],
+ "mission":{"id":"MISSION-01","title":"...","objective":"...","status":"active","completed":[]}
+}
+Regras obrigatórias:
+- Todos os alvos, endereços, credenciais e dados são fictícios e pertencem apenas ao jogo.
+- Usa apenas endereços de documentação ou redes privadas; nunca alvos públicos reais.
+- Cada serviço tem uma porta válida e estado open, closed ou filtered.
+- Cria pelo menos uma máquina, uma rede, um utilizador operator e o directório /.
+- O sistema de ficheiros deve conter directórios-pai para os caminhos criados.
+- Mantém coerência entre serviços, processos, utilizadores, ficheiros e missão.
+- Não marques como descoberto pelo jogador algo que ele ainda não investigou.
+- Cria uma missão alcançável, com pistas e condições coerentes.
+- Respeita a dificuldade e a descrição livre do jogador.
+"""
 
 SYSTEM_PROMPT = """És a CYBER AI, instrutor de um jogo educativo chamado CYBER LAB 3D.
 Orienta o jogador exclusivamente dentro do laboratório fictício 10.10.10.5.
@@ -120,6 +149,46 @@ def call_ai(command, context):
         message = "Vamos continuar a missão com base no estado actual do laboratório."
     return {"message": message[:1200], "actions": validate_actions(answer.get("actions"), context)}
 
+
+def call_world_builder(preferences):
+    if not API_KEY:
+        raise RuntimeError("AI_API_KEY não está configurada. O World Builder precisa de uma API de IA.")
+    payload = {
+        "model": MODEL,
+        "temperature": 0.45,
+        "max_tokens": 5000,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": WORLD_BUILDER_PROMPT},
+            {"role": "user", "content": json.dumps(preferences, ensure_ascii=False)[:12000]}
+        ]
+    }
+    request = urllib.request.Request(
+        BASE_URL + "/chat/completions",
+        data=json_bytes(payload),
+        headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:700]
+        raise RuntimeError("World Builder HTTP " + str(exc.code) + ": " + detail)
+    except urllib.error.URLError as exc:
+        raise RuntimeError("Não foi possível contactar o fornecedor de IA: " + str(exc.reason))
+    content = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+    if isinstance(content, list):
+        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+    if not isinstance(content, str) or not content.strip():
+        raise RuntimeError("O World Builder devolveu uma resposta vazia.")
+    content = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content.strip(), flags=re.I)
+    try:
+        return validate_world(json.loads(content))
+    except (json.JSONDecodeError, ValueError, TypeError) as exc:
+        raise RuntimeError("O mundo gerado pela IA não passou a validação: " + str(exc))
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "CyberLabAI/1.0"
 
@@ -133,6 +202,23 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.startswith("/api/world"):
+            from urllib.parse import urlparse, parse_qs
+            parsed = urlparse(self.path)
+            params = parse_qs(parsed.query)
+            if parsed.path == "/api/world":
+                world_id = params.get("world_id", [DEFAULT_WORLD_ID])[0]
+                record = WORLD_STORE.get(world_id)
+                if record is None and world_id == DEFAULT_WORLD_ID:
+                    record = WORLD_STORE.get_or_create_default()
+                if record is None:
+                    self.send_json(404, {"error": "Mundo não encontrado."})
+                else:
+                    self.send_json(200, record)
+                return
+            if parsed.path == "/api/world/list":
+                self.send_json(200, {"worlds": WORLD_STORE.list_worlds()})
+                return
         if self.path == "/api/health":
             self.send_json(200, {"ok": True, "configured": bool(API_KEY), "model": MODEL, "provider": BASE_URL})
             return
@@ -152,10 +238,31 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "Rota não encontrada."})
 
     def do_POST(self):
-        if self.path != "/api/ai":
-            self.send_json(404, {"error": "Rota não encontrada."})
-            return
         try:
+            if self.path == "/api/world/create":
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > MAX_BODY:
+                    self.send_json(413, {"error": "Pedido vazio ou demasiado grande."})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                preferences = body.get("preferences", {})
+                if not isinstance(preferences, dict):
+                    self.send_json(400, {"error": "Preferências inválidas."})
+                    return
+                world = call_world_builder(preferences)
+                state = {
+                    "current_directory": "/home/operator",
+                    "current_user": "operator",
+                    "discovered": [],
+                    "history": [],
+                    "player_position": {"x": 0, "y": 1.7, "z": 7}
+                }
+                record = WORLD_STORE.save(world, state)
+                self.send_json(201, {"ok": True, "source": "ai", **record})
+                return
+            if self.path != "/api/ai":
+                self.send_json(404, {"error": "Rota não encontrada."})
+                return
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0 or length > MAX_BODY:
                 self.send_json(413, {"error": "Pedido vazio ou demasiado grande."})
