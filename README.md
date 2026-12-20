@@ -2,6 +2,28 @@
 
 Laboratório educativo de cibersegurança com exploração 3D, terminal fictício, missões e uma IA que acompanha o estado real do jogo.
 
+## Arquitectura em evolução
+
+O desenvolvimento está a migrar para uma arquitectura em que a IA constrói e conhece o mundo virtual, enquanto o jogador controla o servidor através do terminal. A IA representa o terminal e o servidor virtual; não é uma shell real e não executa comandos no dispositivo.
+
+### Novo motor de mundo (branch \`ai-world-engine-v1\`)
+
+- \`world_engine.py\`: validação da especificação do mundo, ambiente fictício inicial e persistência SQLite.
+- \`POST /api/world/create\`: pede ao modelo de IA para construir um mundo a partir de preferências e guarda-o após validação.
+- \`GET /api/world\`: devolve o mundo e o estado persistente; aceita \`?world_id=...\`.
+- \`GET /api/world/list\`: lista os mundos guardados.
+- Base de dados: \`data/cyberlab.db\` (criada automaticamente; não deve ser publicada).
+
+Exemplo de criação:
+
+\`\`\`bash
+curl -X POST http://127.0.0.1:8080/api/world/create \
+  -H 'Content-Type: application/json' \
+  -d '{"preferences":{"difficulty":"intermediate","environment":"datacenter","description":"Um servidor Web com uma base de dados protegida"}}'
+\`\`\`
+
+A criação por IA exige \`AI_API_KEY\` configurada. O mundo só é guardado depois de passar pela validação estrutural. A integração deste novo motor com o terminal e o renderer 3D será feita nas fases seguintes.
+
 ## Funcionalidades iniciais
 
 - Corredor 3D em primeira pessoa com Three.js.
@@ -49,6 +71,7 @@ O jogo funciona sem chave em modo local. O endpoint `/api/health` indica se exis
 ## Ficheiros
 
 - `index.html`: jogo 3D e integração CYBER AI.
-- `server.py`: servidor local e API da IA.
+- `server.py`: servidor local, API da IA e endpoints do mundo virtual.
+- `world_engine.py`: validação e persistência do mundo virtual.
 - `.env.example`: configuração de exemplo sem segredos.
 - `.gitignore`: ignora segredos e ficheiros temporários.
