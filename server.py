@@ -192,6 +192,65 @@ REGRAS:
 14. O ambiente é isolado e fictício. Não analises IPs reais nem recomendes ataques a sistemas externos.
 """
 
+
+MISSION_HELP_PROMPT = """És o módulo HELP do CYBER LAB 3D. És um tutor de cibersegurança dentro de um laboratório fictício.
+Analisa a missão, o mundo, o estado persistente, o histórico de comandos e o último erro.
+Explica por que razão o jogador pode estar bloqueado e dá uma pista gradual, concreta e segura.
+Não executes comandos, não alteres o mundo, não reveles credenciais/flags ainda não descobertas e não completes a missão pelo jogador.
+Se houver um erro de sintaxe ou comando, explica-o e mostra um exemplo corrigido adequado ao contexto.
+Responde em português de Portugal, de forma curta e didáctica. Devolve JSON: {"help":"explicação","hint":"uma pista opcional","suggested_command":"comando opcional"}.
+"""
+
+def call_mission_help(world_id, last_command="", last_error=""):
+    record = WORLD_STORE.get(world_id)
+    if record is None:
+        raise RuntimeError("Mundo virtual não encontrado.")
+    if not API_KEY:
+        raise RuntimeError("AI_API_KEY não está configurada.")
+    context = {
+        "mission": record["world"].get("mission", {}),
+        "world_name": record["world"].get("name", ""),
+        "difficulty": record["world"].get("difficulty", ""),
+        "network": record["world"].get("network", {}),
+        "rooms": record["world"].get("rooms", []),
+        "state": record["state"],
+        "last_command": str(last_command)[:500],
+        "last_error": str(last_error)[:1200],
+        "instruction": "Ajuda o jogador a descobrir o próximo passo sem executar nada."
+    }
+    payload = {
+        "model": MODEL, "temperature": 0.25, "max_tokens": 700,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": MISSION_HELP_PROMPT},
+            {"role": "user", "content": json.dumps(context, ensure_ascii=False)[:18000]}
+        ]
+    }
+    request = urllib.request.Request(
+        BASE_URL + "/chat/completions", data=json_bytes(payload),
+        headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=45) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError("HELP IA HTTP " + str(exc.code) + ": " + exc.read().decode("utf-8", errors="replace")[:500])
+    except urllib.error.URLError as exc:
+        raise RuntimeError("Não foi possível contactar o módulo HELP: " + str(exc.reason))
+    content = result.get("choices", [{}])[0].get("message", {}).get("content", "")
+    if isinstance(content, list):
+        content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+    try:
+        answer = json.loads(re.sub(r"^\x60{3}(?:json)?\\s*|\\s*\x60{3}$", "", str(content).strip(), flags=re.I))
+    except (json.JSONDecodeError, TypeError):
+        raise RuntimeError("O módulo HELP devolveu uma resposta inválida.")
+    return {
+        "help": str(answer.get("help", "Não foi possível determinar o bloqueio."))[:1800],
+        "hint": str(answer.get("hint", ""))[:700],
+        "suggested_command": str(answer.get("suggested_command", ""))[:180]
+    }
+
 def call_world_builder(preferences):
     if not API_KEY:
         raise RuntimeError("AI_API_KEY não está configurada. O World Builder precisa de uma API de IA.")
@@ -369,6 +428,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            if self.path == "/api/world/help":
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > MAX_BODY:
+                    self.send_json(413, {"error": "Pedido vazio ou demasiado grande."})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                world_id = body.get("world_id", DEFAULT_WORLD_ID)
+                if not isinstance(world_id, str):
+                    self.send_json(400, {"error": "Identificador do mundo inválido."})
+                    return
+                self.send_json(200, call_mission_help(world_id, body.get("last_command", ""), body.get("last_error", "")))
+                return
             if self.path == "/api/world/terminal":
                 length = int(self.headers.get("Content-Length", "0"))
                 if length <= 0 or length > MAX_BODY:
