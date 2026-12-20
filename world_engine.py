@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import posixpath
 import re
 import sqlite3
 import time
@@ -79,8 +80,12 @@ def default_world() -> dict[str, Any]:
     }
 
 
-def validate_world(spec: Any) -> dict[str, Any]:
-    """Valida e normaliza a especificação gerada pela IA antes de a guardar."""
+def validate_world(spec: Any, require_operator_home: bool = False) -> dict[str, Any]:
+    """Valida e normaliza a especificação gerada pela IA antes de a guardar.
+
+    require_operator_home=True é usado pelo World Builder; mundos de teste e
+    o mundo predefinido podem continuar a começar apenas com a raiz.
+    """
     if not isinstance(spec, dict):
         raise ValueError("A IA não devolveu um objecto de mundo válido.")
     network = spec.get("network")
@@ -142,31 +147,52 @@ def validate_world(spec: Any) -> dict[str, Any]:
         raise ValueError("Cada serviço virtual tem de usar uma porta única.")
 
     files = []
-    for entry in (spec.get("filesystem") or [])[:MAX_FILES]:
+    seen_paths = set()
+    raw_files = spec.get("filesystem") or []
+    if not isinstance(raw_files, list):
+        raise ValueError("O filesystem tem de ser uma lista.")
+    for entry in raw_files[:MAX_FILES]:
         if not isinstance(entry, dict):
             continue
-        path = str(entry.get("path", ""))
-        if not path.startswith("/") or ".." in Path(path).parts or len(path) > 240:
-            continue
+        raw_path = str(entry.get("path", ""))
+        if (not raw_path.startswith("/") or "\\x00" in raw_path
+                or ".." in raw_path.split("/") or len(raw_path) > 240):
+            raise ValueError("O filesystem contém um caminho absoluto inválido.")
+        path = posixpath.normpath(raw_path)
+        if path in seen_paths:
+            raise ValueError(f"Caminho repetido no filesystem: {path}")
+        seen_paths.add(path)
         kind = "directory" if entry.get("type") == "directory" else "file"
+        mode = str(entry.get("mode") or ("0755" if kind == "directory" else "0644"))
+        if not re.fullmatch(r"[0-7]{3,4}", mode):
+            raise ValueError(f"Permissões inválidas no caminho {path}.")
         files.append({
-            "path": str(Path(path)),
+            "path": path,
             "type": kind,
             "owner": str(entry.get("owner") or "root")[:64],
             "group": str(entry.get("group") or "root")[:64],
-            "mode": str(entry.get("mode") or ("0755" if kind == "directory" else "0644"))[:4],
+            "mode": mode,
             "content": str(entry.get("content") or "")[:MAX_TEXT]
         })
     paths = {f["path"] for f in files}
     # A raiz é um invariante estrutural de qualquer filesystem Linux.
-    # Se o modelo a omitir, o motor garante apenas este directório mínimo;
-    # toda a restante hierarquia continua a ser criada e escolhida pela IA.
+    # O motor acrescenta apenas esta entrada mínima se a IA a omitir.
     if "/" not in paths:
         files.insert(0, {
             "path": "/", "type": "directory", "owner": "root",
             "group": "root", "mode": "0755", "content": ""
         })
         paths.add("/")
+    entries_by_path = {entry["path"]: entry for entry in files}
+    for entry in files:
+        if entry["path"] == "/":
+            if entry["type"] != "directory":
+                raise ValueError("A raiz '/' tem de ser um directório.")
+            continue
+        parent = posixpath.dirname(entry["path"]) or "/"
+        parent_entry = entries_by_path.get(parent)
+        if not parent_entry or parent_entry["type"] != "directory":
+            raise ValueError(f"O directório pai '{parent}' não existe no filesystem.")
 
     users = []
     for user in (spec.get("users") or [])[:128]:
@@ -179,7 +205,12 @@ def validate_world(spec: Any) -> dict[str, Any]:
             })
     if not any(user["username"] == "operator" for user in users):
         users.append({"username": "operator", "groups": ["audit"], "home": "/home/operator", "shell": "/bin/bash"})
-
+    if require_operator_home:
+        operator = next(user for user in users if user["username"] == "operator")
+        home_entry = entries_by_path.get(posixpath.normpath(operator["home"]))
+        if not home_entry or home_entry["type"] != "directory":
+            raise ValueError("A home do utilizador operator tem de existir como directório no filesystem.")
+    
     processes = []
     for i, proc in enumerate((spec.get("processes") or [])[:256]):
         if isinstance(proc, dict):
