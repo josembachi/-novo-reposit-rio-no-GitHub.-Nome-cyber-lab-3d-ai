@@ -218,6 +218,23 @@ class WorldEngineTests(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(state["filesystem_revision"], 0)
 
+    def test_room_requires_service_discovery_before_opening(self):
+        world = default_world()
+        port = world["network"]["machines"][0]["services"][0]["port"]
+        room = next(room for room in world["rooms"] if room["port"] == port)
+        room["unlocked"] = False
+        state = {"current_directory": "/", "current_user": "operator", "discovered": []}
+        _, errors = apply_operations(world, state, [
+            {"type": "set_room_state", "port": port, "unlocked": True}
+        ])
+        self.assertTrue(any("ainda não foi descoberta" in error for error in errors))
+        state["discovered"] = [port]
+        _, errors = apply_operations(world, state, [
+            {"type": "set_room_state", "port": port, "unlocked": True}
+        ])
+        self.assertEqual(errors, [])
+        self.assertTrue(room["unlocked"])
+
     def test_unlock_accepts_group_readable_evidence(self):
         world = default_world()
         world["users"][0]["groups"] = ["audit"]
