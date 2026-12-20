@@ -187,6 +187,23 @@ def validate_world(spec: Any) -> dict[str, Any]:
                 "state": str(proc.get("state") or "running")[:24]
             })
 
+    all_ports = [service["port"] for machine in clean_machines for service in machine["services"]]
+    clean_rooms = []
+    for index, room in enumerate((spec.get("rooms") or [])[:64]):
+        if not isinstance(room, dict):
+            continue
+        room_id = re.sub(r"[^a-zA-Z0-9_-]", "", str(room.get("id") or f"room-{index+1}"))[:48]
+        room_port = int(room.get("port") or (all_ports[index] if index < len(all_ports) else 0))
+        clean_rooms.append({
+            "id": room_id,
+            "name": str(room.get("name") or room_id)[:100],
+            "port": room_port,
+            "unlocked": bool(room.get("unlocked", False))
+        })
+    for index, port in enumerate(all_ports):
+        if not any(room["port"] == port for room in clean_rooms):
+            clean_rooms.append({"id": f"room-port-{port}", "name": f"Sala do serviço {port}", "port": port, "unlocked": False})
+
     clean = {
         "world_id": re.sub(r"[^A-Za-z0-9_-]", "", str(spec.get("world_id") or "LAB-" + uuid.uuid4().hex[:8].upper()))[:48],
         "name": str(spec.get("name") or "Cyber Lab")[:100],
@@ -199,7 +216,7 @@ def validate_world(spec: Any) -> dict[str, Any]:
         "users": users,
         "filesystem": files,
         "processes": processes,
-        "rooms": [r for r in (spec.get("rooms") or [])[:64] if isinstance(r, dict)],
+        "rooms": clean_rooms,
         "mission": spec.get("mission") if isinstance(spec.get("mission"), dict) else {
             "id": "MISSION-01", "title": "Exploração", "objective": "Investigar o ambiente.", "status": "active", "completed": []
         }
