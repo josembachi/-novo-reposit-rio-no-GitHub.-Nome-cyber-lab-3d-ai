@@ -71,8 +71,8 @@ def default_world() -> dict[str, Any]:
             {"pid": 588, "user": "www-data", "name": "nginx", "state": "running"}
         ],
         "rooms": [
-            {"id": "server-room", "name": "Sala de servidores", "unlocked": True},
-            {"id": "database-room", "name": "Sala da base de dados", "unlocked": False}
+            {"id": "server-room", "name": "Sala de servidores", "port": 22, "unlocked": True},
+            {"id": "database-room", "name": "Sala da base de dados", "port": 3306, "unlocked": False}
         ],
         "mission": {
             "id": "MISSION-01",
