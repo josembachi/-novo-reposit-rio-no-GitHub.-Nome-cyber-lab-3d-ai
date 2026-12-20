@@ -9,7 +9,7 @@ from typing import Any
 
 ALLOWED_OPERATIONS = {
     "create_directory", "create_file", "write_file", "delete_path",
-    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service", "set_processes", "create_user", "set_hostname"
+    "change_directory", "chmod", "set_service_state", "set_room_state", "record_discovery", "unlock_service", "set_processes", "create_user", "set_hostname", "bootstrap_filesystem"
 }
 
 
@@ -98,18 +98,18 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                 if kind == "create_directory":
                     if existing:
                         raise ValueError(f"mkdir: '{path}': já existe.")
+                    _require_parent(filesystem, path)
                     if not _can_write(world, path, current_user):
                         raise ValueError("Permissão negada.")
-                    _require_parent(filesystem, path)
                     filesystem.append({"path": path, "type": "directory", "owner": current_user, "group": current_user, "mode": "0755", "content": ""})
                     continue
 
                 if kind == "create_file":
                     if existing:
                         raise ValueError(f"touch: '{path}': já existe.")
+                    _require_parent(filesystem, path)
                     if not _can_write(world, path, current_user):
                         raise ValueError("Permissão negada.")
-                    _require_parent(filesystem, path)
                     filesystem.append({"path": path, "type": "file", "owner": current_user, "group": current_user, "mode": "0644", "content": str(op.get("content", ""))[:100000]})
                     continue
 
@@ -144,6 +144,35 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     existing["mode"] = mode
                     continue
 
+            if kind == "bootstrap_filesystem":
+                if state.get("history") or state.get("filesystem_bootstrapped"):
+                    raise ValueError("O bootstrap inicial do sistema já foi utilizado.")
+                existing_paths = {entry.get("path") for entry in filesystem}
+                if existing_paths - {"/"}:
+                    raise ValueError("O bootstrap só é permitido num filesystem ainda vazio.")
+                entries = op.get("entries", [])
+                if not isinstance(entries, list) or not 1 <= len(entries) <= 100:
+                    raise ValueError("Estrutura inicial inválida.")
+                for item in entries:
+                    if not isinstance(item, dict):
+                        raise ValueError("Entrada inicial inválida.")
+                    path = str(item.get("path", ""))
+                    if not path.startswith("/") or ".." in path.split("/") or len(path) > 240:
+                        raise ValueError("Caminho inicial inválido.")
+                    if _find_entry(filesystem, path):
+                        continue
+                    parent = _find_entry(filesystem, posixpath.dirname(path) or "/")
+                    if not parent or parent.get("type") != "directory":
+                        raise ValueError("Directório pai inicial inexistente: " + path)
+                    kind_entry = "directory" if item.get("type") == "directory" else "file"
+                    filesystem.append({
+                        "path": path, "type": kind_entry,
+                        "owner": str(item.get("owner", "root"))[:64],
+                        "group": str(item.get("group", "root"))[:64],
+                        "mode": str(item.get("mode", "0755" if kind_entry == "directory" else "0644"))[:4],
+                        "content": str(item.get("content", ""))[:100000]
+                    })
+                state["filesystem_bootstrapped"] = True
             if kind == "set_processes":
                 processes = op.get("processes", [])
                 if not isinstance(processes, list) or len(processes) > 256:
