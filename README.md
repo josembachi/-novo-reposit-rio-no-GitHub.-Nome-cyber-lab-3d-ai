@@ -1,54 +1,56 @@
 # CYBER LAB 3D + CYBER AI
 
-Laboratório educativo de cibersegurança com exploração 3D, terminal fictício, missões e uma IA que acompanha o estado real do jogo.
+Simulador educativo de cibersegurança em que a IA constrói um mundo virtual fictício e funciona como o próprio terminal desse mundo.
 
-## Arquitectura em evolução
+## Conceito principal
 
-O desenvolvimento está a migrar para uma arquitectura em que a IA constrói e conhece o mundo virtual, enquanto o jogador controla o servidor através do terminal. A IA representa o terminal e o servidor virtual; não é uma shell real e não executa comandos no dispositivo.
+- O jogador escolhe a dificuldade, o tipo de ambiente e a missão.
+- O AI World Builder gera uma especificação original com máquinas, endereços privados, serviços, portas, utilizadores, processos, sistema de ficheiros, salas e objectivos.
+- O backend valida a especificação e guarda o mundo e o estado em SQLite.
+- O renderer Three.js constrói a apresentação 3D a partir das máquinas, serviços e salas gerados.
+- O jogador escreve comandos no terminal. A IA interpreta-os usando o estado real do mundo e responde em formato de terminal.
+- As operações propostas pela IA são validadas pelo motor virtual antes de serem persistidas.
+- O painel 3D, as salas, os serviços, o terminal e a missão são sincronizados com o mesmo mundo.
 
-### Novo motor de mundo (branch \`ai-world-engine-v1\`)
+**A IA é o terminal e a representação do servidor virtual. Não existe uma shell real por trás do jogo.**
 
-- \`world_engine.py\`: validação da especificação do mundo, ambiente fictício inicial e persistência SQLite.
-- \`POST /api/world/create\`: pede ao modelo de IA para construir um mundo a partir de preferências e guarda-o após validação.
-- \`GET /api/world\`: devolve o mundo e o estado persistente; aceita \`?world_id=...\`.
-- \`GET /api/world/list\`: lista os mundos guardados.
-- Base de dados: \`data/cyberlab.db\` (criada automaticamente; não deve ser publicada).
+## Arquitectura
 
-Exemplo de criação:
+- `server.py`: servidor HTTP, fornecedor OpenAI-compatible, AI World Builder e endpoint do terminal IA.
+- `world_engine.py`: validação da especificação, normalização de salas e persistência SQLite.
+- `terminal_engine.py`: sistema de ficheiros virtual, permissões e validação de operações.
+- `index.html`: interface 3D, configuração inicial, renderer de salas geradas e terminal ligado à API.
+- `tests/`: testes do mundo, persistência, permissões, descobertas e desbloqueio por evidência.
+- `.github/workflows/python-checks.yml`: compilação e testes Python automáticos.
 
-\`\`\`bash
-curl -X POST http://127.0.0.1:8080/api/world/create \
-  -H 'Content-Type: application/json' \
-  -d '{"preferences":{"difficulty":"intermediate","environment":"datacenter","description":"Um servidor Web com uma base de dados protegida"}}'
-\`\`\`
+## Requisitos
 
-A criação por IA exige \`AI_API_KEY\` configurada. O mundo só é guardado depois de passar pela validação estrutural. A integração do endpoint de terminal com a interface e a sincronização dinâmica do renderer 3D ainda estão pendentes. O endpoint já existe no backend, mas a interface actual ainda não o utiliza.
+- Python 3.10 ou superior.
+- Uma chave de API de um fornecedor compatível com OpenAI Chat Completions.
+- Ligação à Internet para a API de IA e para carregar Three.js através de CDN.
+- Navegador moderno com WebGL.
 
-## Funcionalidades iniciais
-
-- Corredor 3D em primeira pessoa com Three.js.
-- Portas e serviços fictícios: SSH (22), HTTP (80), HTTPS (443) e MySQL (3306).
-- Missões, XP, flags, radar e controlos móveis.
-- CYBER AI contextual: recebe missão, posição do jogador, portas, salas, flags e comandos recentes.
-- Backend Python sem dependências externas, compatível com APIs OpenAI Chat Completions.
-- Chave de API guardada apenas no servidor, em `.env`.
-
-## Executar no Termux
+## Instalação no Termux
 
 ```bash
-pkg install python -y
+pkg update
+pkg install python git -y
+git clone -b ai-world-engine-v1 https://github.com/josembachi/-novo-reposit-rio-no-GitHub.-Nome-cyber-lab-3d-ai.git
+cd -- -novo-reposit-rio-no-GitHub.-Nome-cyber-lab-3d-ai
 cp .env.example .env
 nano .env
 python server.py
 ```
 
-Abre http://127.0.0.1:8080 no navegador.
+Depois abre no navegador:
 
-Para alterar a porta sem editar código: `CYBER_PORT=8081 python server.py`.
+`http://127.0.0.1:8080`
 
-## Activar a IA
+No Kali Linux, os mesmos comandos funcionam depois de instalar Python e Git.
 
-Edita `.env` e configura:
+## Configuração da IA
+
+Edita o ficheiro `.env`:
 
 ```env
 AI_API_KEY=A_TUA_CHAVE
@@ -58,31 +60,44 @@ CYBER_HOST=127.0.0.1
 CYBER_PORT=8080
 ```
 
-O jogo funciona sem chave em modo local. O endpoint `/api/health` indica se existe uma chave configurada, não se ela tem saldo ou está válida.
+A chave fica apenas no servidor. Nunca a coloques no HTML nem no GitHub.
+
+Sem uma chave válida, a aplicação não consegue pedir à IA que construa um mundo nem interpretar comandos. O endpoint `/api/health` indica se existe uma chave configurada, não garante que o fornecedor a aceite ou que tenha saldo.
+
+## Como jogar
+
+1. Abre a aplicação e escolhe dificuldade e tipo de ambiente.
+2. Escreve uma missão ou deixa a IA escolher.
+3. Carrega em **CRIAR MUNDO COM IA**.
+4. Espera pela geração e validação do mundo.
+5. Explora o cenário 3D e usa o terminal para investigar o mundo.
+6. Comandos como `nmap`, `ls`, `cat`, `find`, `grep`, `ps`, `ss`, `mkdir`, `touch`, `cd`, `chmod`, `open` e `unlock` são interpretados pela IA com base nos recursos virtuais existentes.
+
+O motor valida operações como criação e escrita de ficheiros, mudança de directório, descobertas de serviços, abertura de salas e desbloqueio de serviços através de códigos existentes em ficheiros legíveis.
+
+## API
+
+- `GET /api/health`: estado da configuração da IA.
+- `POST /api/world/create`: gera e guarda um mundo.
+- `GET /api/world?world_id=...`: consulta mundo e estado.
+- `GET /api/world/list`: lista mundos guardados.
+- `POST /api/world/terminal`: envia um comando ao terminal IA.
 
 ## Segurança
 
-- O alvo 10.10.10.5 é fictício e existe apenas dentro do jogo.
-- Os comandos do terminal são simulados no navegador e nunca são enviados para uma shell.
-- A IA só pode propor acções de jogo permitidas; o backend valida cada acção contra o estado recebido.
-- A IA não pode desbloquear a porta 3306. O jogador tem de encontrar e introduzir o código da missão.
-- Nunca coloques chaves de API no HTML ou no GitHub.
+- Os endereços IP e os alvos pertencem exclusivamente ao mundo fictício.
+- Não se usa `subprocess`, shell, Docker, PRoot nem comandos do sistema anfitrião.
+- O terminal só pode alterar o estado através das operações permitidas e validadas pelo backend.
+- O desbloqueio de um serviço exige que o código exista num ficheiro virtual legível pelo utilizador.
+- A chave de API permanece no servidor e a base de dados `data/cyberlab.db` não deve ser publicada.
 
-## Testes automáticos
+## Testes
 
-O projecto inclui testes unitários em `tests/` e um workflow GitHub Actions em `.github/workflows/python-checks.yml`. Para executar localmente:
+Executa:
 
 ```bash
 python -m compileall -q server.py world_engine.py terminal_engine.py
 python -m unittest discover -s tests -v
 ```
 
-## Ficheiros
-
-- `index.html`: jogo 3D e integração CYBER AI.
-- `server.py`: servidor local, API da IA e endpoints do mundo virtual.
-- `world_engine.py`: validação e persistência do mundo virtual.
-- `terminal_engine.py`: validação das operações do terminal virtual.
-- `tests/`: testes do motor do mundo e operações virtuais.
-- `.env.example`: configuração de exemplo sem segredos.
-- `.gitignore`: ignora segredos e ficheiros temporários.
+O workflow GitHub Actions executa estes mesmos controlos em pushes e pull requests.
