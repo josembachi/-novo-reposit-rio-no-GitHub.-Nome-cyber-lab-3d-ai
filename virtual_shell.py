@@ -294,7 +294,7 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
                 fs.append({"path": path, "type": "directory", "owner": user, "group": user, "mode": "0755", "content": ""})
             return "", 0
         if name in {"rm", "rmdir"}:
-            recursive = name == "rmdir" or any(x in args for x in ("-r", "-rf", "-fr", "-R"))
+            recursive = any(x in args for x in ("-r", "-rf", "-fr", "-R"))
             force = any(x in args for x in ("-f", "-rf", "-fr"))
             targets = [x for x in args if not x.startswith("-")]
             if not targets:
@@ -302,6 +302,13 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
             for target in targets:
                 path = _path(target, cwd, state)
                 item = _entry(world, path)
+                if name == "rmdir":
+                    if not item:
+                        return f"rmdir: failed to remove '{target}': No such file or directory", 1
+                    if item.get("type") != "directory":
+                        return f"rmdir: failed to remove '{target}': Not a directory", 1
+                    if _children(world, path):
+                        return f"rmdir: failed to remove '{target}': Directory not empty", 1
                 if item and user != "root" and item.get("owner") != user:
                     parent = _entry(world, posixpath.dirname(path) or "/")
                     if not parent or not (_mode_bits(parent, user, world) & 2):
@@ -312,7 +319,7 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
             if len(args) < 2:
                 return "chmod: missing operand", 1
             mode, targets = args[0], args[1:]
-            if not mode.isdigit() or len(mode) not in (3, 4):
+            if not mode.isdigit() or len(mode) not in (3, 4) or any(ch not in "01234567" for ch in mode):
                 return f"chmod: invalid mode: '{mode}'", 1
             for target in targets:
                 path = _path(target, cwd, state)
@@ -335,10 +342,14 @@ def _run_one(argv: list[str], stdin: str, world: dict[str, Any], state: dict[str
             chosen = lines[:count] if name == "head" else lines[-count:]
             return "".join(chosen), 0
         if name == "wc":
-            text = stdin if not args else _read_file(world, _path(args[-1], cwd, state), user)
-            lines = len(text.splitlines())
-            words = len(text.split())
-            return f"{lines} {words} {len(text)}" + (f" {args[-1]}" if args else "") + "\n", 0
+            flags = [x for x in args if x.startswith("-")]
+            targets = [x for x in args if not x.startswith("-")]
+            if any(flag not in {"-l", "-w", "-c", "-m"} for flag in flags):
+                return f"wc: invalid option -- '{flags[0][1:]}'", 1
+            text = stdin if not targets else _read_file(world, _path(targets[-1], cwd, state), user)
+            values = {"-l": len(text.splitlines()), "-w": len(text.split()), "-c": len(text.encode("utf-8")), "-m": len(text)}
+            selected = [values[x] for x in flags] if flags else [values["-l"], values["-w"], values["-c"]]
+            return " ".join(str(x) for x in selected) + (f" {targets[-1]}" if targets else "") + "\n", 0
         if name == "grep":
             insensitive = "-i" in args
             numbered = "-n" in args
