@@ -20,6 +20,32 @@ class WorldEngineTests(unittest.TestCase):
             self.assertIsNotNone(loaded)
             self.assertEqual(loaded["state"]["current_user"], "operator")
 
+
+    def test_linux_base_layout_and_operator_home_are_seeded(self):
+        world = validate_world(default_world())
+        paths = {entry["path"]: entry for entry in world["filesystem"]}
+        for path in ("/bin", "/etc", "/usr", "/var", "/proc", "/dev",
+                     "/home/operator/Desktop", "/home/operator/Documents",
+                     "/home/operator/Downloads", "/home/operator/projects"):
+            self.assertIn(path, paths)
+            self.assertEqual(paths[path]["type"], "directory")
+        self.assertIn("/home/operator/.bashrc", paths)
+        self.assertIn("/etc/os-release", paths)
+
+    def test_linux_filesystem_migration_preserves_existing_user_files(self):
+        from world_engine import ensure_linux_filesystem
+        world = default_world()
+        world["filesystem"].append({
+            "path": "/home/operator/README.txt", "type": "file",
+            "owner": "operator", "group": "audit", "mode": "0600",
+            "content": "conteudo personalizado"
+        })
+        changed = ensure_linux_filesystem(world)
+        self.assertTrue(changed)
+        entry = next(x for x in world["filesystem"] if x["path"] == "/home/operator/README.txt")
+        self.assertEqual(entry["content"], "conteudo personalizado")
+        self.assertEqual(entry["mode"], "0600")
+
     def test_virtual_mkdir_and_cd(self):
         world = default_world()
         state = {"current_directory": "/home/operator", "current_user": "operator"}
@@ -114,6 +140,19 @@ class VirtualShellTests(unittest.TestCase):
     def run_cmd(self, command):
         from virtual_shell import execute_virtual_command
         return execute_virtual_command(command, self.world, self.state)
+
+
+    def test_ls_shows_initial_linux_home_directories(self):
+        result = self.run_cmd("ls")
+        self.assertEqual(result["exit_code"], 0)
+        for name in ("Desktop/", "Documents/", "Downloads/", "Pictures/", "projects/"):
+            self.assertIn(name, result["terminal_output"])
+
+    def test_tree_groups_free_and_mount_are_available(self):
+        self.assertIn("Documents", self.run_cmd("tree -L 1").get("terminal_output", ""))
+        self.assertEqual(self.run_cmd("groups")["exit_code"], 0)
+        self.assertIn("Mem:", self.run_cmd("free")["terminal_output"])
+        self.assertIn("virtualfs", self.run_cmd("mount")["terminal_output"])
 
     def test_command_names_are_case_sensitive(self):
         result = self.run_cmd("LS")
