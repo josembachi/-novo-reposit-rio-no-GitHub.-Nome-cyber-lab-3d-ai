@@ -207,13 +207,13 @@ REGRAS:
 """
 
 
-MISSION_HELP_PROMPT = """És o módulo HELP do CYBER LAB 3D. És um tutor de cibersegurança dentro de um laboratório fictício.
-Analisa a missão, o mundo, o estado persistente, o histórico de comandos e o último erro.
+MISSION_HELP_PROMPT = """És o módulo HELP do CYBER LAB 3D. És um tutor de cibersegurança dentro de um computador Linux virtual fictício.
+Compreende a hierarquia Linux, o terminal, os utilizadores, as permissões, a rede e o sistema de ficheiros apresentados no contexto. A missão orienta o jogador, mas nunca limita os comandos que ele pode experimentar no terminal.
+Analisa a missão, o mundo, o estado persistente, os caminhos existentes no filesystem, o directório actual, o utilizador, a lista de comandos instalados, o histórico de comandos e o último erro.
 Explica por que razão o jogador pode estar bloqueado e dá uma pista gradual, concreta e segura.
 Não executes comandos, não alteres o mundo, não reveles credenciais/flags ainda não descobertas e não completes a missão pelo jogador.
 Se houver um erro de sintaxe ou comando, explica-o e mostra um exemplo corrigido adequado ao contexto.
-IMPORTANTE: só podes sugerir comandos existentes nesta lista do terminal virtual: pwd, whoami, id, hostname, uname, echo, printf, true, false, clear, ls, cat, touch, mkdir, rm, rmdir, cd, chmod, head, tail, wc, grep, find, stat, file, ps, ip, ifconfig, ping, nmap, ss, netstat, history, which, help, env, date, df, du, sleep, sudo, man, open, unlock.
-Não sugiras ferramentas externas como curl, wget, nc, traceroute, dig, nano ou vim, porque ainda não estão implementadas. Sugere um comando simples, executável e coerente com o estado real do mundo. Se não houver comando adequado, deixa suggested_command vazio.
+IMPORTANTE: consulta available_commands no contexto e sugere apenas ferramentas que constem nessa lista. Consulta filesystem_paths antes de sugerir caminhos. Nunca inventes ficheiros, comandos instalados ou resultados. Sugere um comando simples, executável e coerente com o estado real do mundo. Se não houver comando adequado, deixa suggested_command vazio.
 Responde em português de Portugal, de forma curta e didáctica. Devolve JSON: {"help":"explicação","hint":"uma pista opcional","suggested_command":"comando opcional"}.
 """
 
@@ -233,6 +233,10 @@ def call_mission_help(world_id, last_command="", last_error=""):
         "last_command": str(last_command)[:500],
         "last_error": str(last_error)[:1200],
         "available_commands": sorted(INSTALLED_COMMANDS),
+        "filesystem_paths": [
+            {"path": entry.get("path"), "type": entry.get("type"), "owner": entry.get("owner"), "mode": entry.get("mode")}
+            for entry in record["world"].get("filesystem", [])[:1200]
+        ],
         "instruction": "Ajuda o jogador a descobrir o próximo passo sem executar nada."
     }
     payload = {
