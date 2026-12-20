@@ -1203,8 +1203,10 @@ function getAimTravelDirection(){
   const hit=hits.find(item=>item.distance>.25);
   const targetDoor=hit?doorData.find(d=>d.mesh===hit.object):null;
   if(targetDoor){
-    // Ponto de aproximação no corredor, imediatamente antes do vão da porta.
-    aimPoint.set(targetDoor.side*5.0,camera.position.y,targetDoor.z);
+    // Porta fechada: aproximar até à face da parede, sem margem artificial.
+    // Porta aberta: definir o destino já no interior da sala para permitir entrar.
+    const targetX=targetDoor.isOpen ? targetDoor.side*8.6 : targetDoor.side*5.19;
+    aimPoint.set(targetX,camera.position.y,targetDoor.z);
   }else{
     // Sem porta seleccionada, avança pela direcção horizontal para onde a câmara olha.
     const forward=new THREE.Vector3(Math.sin(yaw),0,-Math.cos(yaw));
@@ -1235,7 +1237,7 @@ function animate(){
   if(isTouchDevice && autoTravelTarget){
     const destination=new THREE.Vector3(autoTravelTarget.x,camera.position.y,autoTravelTarget.z);
     const remaining=camera.position.distanceTo(destination);
-    if(remaining<=0.45){
+    if(remaining<=0.02){
       autoTravelTarget=null;autoTravelLastPosition=null;autoTravelStall=0;forwardButton.classList.remove('active');
     }else{
       move.subVectors(destination,camera.position).setY(0).normalize();
