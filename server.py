@@ -51,7 +51,7 @@ Devolve APENAS JSON válido, sem Markdown, com esta estrutura:
  "filesystem":[{"path":"/","type":"directory","owner":"root","group":"root","mode":"0755","content":""}],
  "processes":[{"pid":1,"user":"root","name":"init","state":"running"}],
  "rooms":[{"id":"room-ssh","name":"Sala SSH","port":22,"unlocked":false},{"id":"room-web","name":"Sala Web","port":80,"unlocked":false},{"id":"room-tls","name":"Sala TLS","port":443,"unlocked":false},{"id":"room-db","name":"Sala da base de dados","port":3306,"unlocked":false}],
- "mission":{"id":"MISSION-01","title":"...","objective":"...","status":"active","completed":[]}
+ "mission":{"id":"MISSION-01","title":"...","objective":"...","status":"active","completed":[],"briefing":{"situation":"contexto","target_ips":["10.10.10.5"],"scope":["10.10.10.0/24"],"starting_point":"Kali Linux no laboratório","known_information":["servidor web-01: 10.10.10.5"],"tasks":["Identificar os serviços do alvo"],"success_criteria":["Registar os serviços e concluir o objectivo"]}}
 }
 Regras obrigatórias:
 - Todos os alvos, endereços, credenciais e dados são fictícios e pertencem apenas ao jogo.
@@ -64,6 +64,11 @@ Regras obrigatórias:
 - O sistema de ficheiros deve conter directórios-pai para os caminhos criados.
 - Mantém coerência entre serviços, processos, utilizadores, ficheiros e missão.
 - Não marques como descoberto pelo jogador algo que ele ainda não investigou.
+- A missão tem obrigatoriamente um briefing técnico completo em mission.briefing.
+- O briefing deve indicar situação, IPs exactos de cada alvo autorizado, sub-redes, ponto de partida, informação inicial, tarefas por etapas e critérios de sucesso.
+- Todos os IPs em target_ips têm de corresponder exactamente a máquinas existentes em network.machines. Todas as sub-redes em scope têm de corresponder às redes do mundo.
+- Nunca deixes o jogador adivinhar o IP inicial. Indica explicitamente qual IP deve ser usado primeiro e porquê.
+- Os comandos de exemplo devem usar apenas IPs, portas e nomes realmente existentes neste mundo.
 - Cria uma missão alcançável, com pistas e condições coerentes.
 - Respeita a dificuldade e a descrição livre do jogador.
 """
