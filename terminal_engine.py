@@ -3,6 +3,7 @@
 Nenhuma função deste módulo chama subprocessos, shell ou comandos do sistema anfitrião.
 """
 import posixpath
+import re
 from typing import Any
 
 
@@ -183,7 +184,10 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     raise ValueError("Código de acesso inválido.")
                 accessible_match = False
                 for entry in world.get("filesystem", []):
-                    if entry.get("type") != "file" or code not in str(entry.get("content", "")):
+                    if entry.get("type") != "file" or not re.search(
+                        r"(?<![A-Za-z0-9_-])" + re.escape(code) + r"(?![A-Za-z0-9_-])",
+                        str(entry.get("content", ""))
+                    ):
                         continue
                     mode = str(entry.get("mode", "0000"))
                     readable = current_user == "root" or entry.get("owner") == current_user or (
