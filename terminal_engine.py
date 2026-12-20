@@ -110,7 +110,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
                     continue
 
                 if kind == "delete_path":
-                    if path == "/" or not existing:
+                    if path in {"/", "/home", "/home/operator", "/tmp"} or not existing:
                         raise ValueError(f"Não é possível remover '{path}'.")
                     if not _can_write(path, current_user):
                         raise ValueError("Permissão negada.")
@@ -149,5 +149,7 @@ def apply_operations(world: dict[str, Any], state: dict[str, Any], operations: A
         except (ValueError, TypeError) as exc:
             errors.append(str(exc))
 
-    state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + 1
+    successful_operations = max(0, min(len(operations), 12) - len(errors))
+    if successful_operations:
+        state["filesystem_revision"] = int(state.get("filesystem_revision", 0)) + successful_operations
     return state, errors
