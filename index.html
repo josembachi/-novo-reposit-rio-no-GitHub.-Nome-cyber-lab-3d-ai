@@ -953,7 +953,9 @@ async function runCommand(raw){
   status.textContent = 'IA TERMINAL: A PROCESSAR';
   status.style.color = 'var(--amber)';
   const controller = new AbortController();
-  const requestTimeout = setTimeout(() => controller.abort(), 20000);
+  // O servidor pode esperar até 60 s pelo fornecedor de IA.
+  // O browser espera um pouco mais para não abandonar comandos ainda em execução.
+  const requestTimeout = setTimeout(() => controller.abort(), 70000);
   try {
     const response = await fetch('/api/world/terminal', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -987,7 +989,7 @@ async function runCommand(raw){
     }
   } catch(error) {
     const message = error.name === 'AbortError'
-      ? 'tempo de resposta excedido (20 s); verifica a ligação ao servidor e tenta novamente'
+      ? 'tempo de resposta excedido (70 s); o servidor pode não ter confirmado o resultado. Actualiza o mundo antes de repetires o comando'
       : error.message;
     log('terminal: ' + message, 'bad');
     status.textContent = 'TERMINAL: SEM RESPOSTA';
@@ -1099,18 +1101,25 @@ document.querySelector('#start').addEventListener('click',async event=>{
       data=await response.json();
       if(!response.ok)throw new Error(data.error||'Não foi possível carregar o mundo guardado.');
     }else{
-      response=await fetch('/api/world/create',{
-        method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-        body:JSON.stringify({preferences:{
-          difficulty:document.querySelector('#worldDifficulty').value,
-          environment:document.querySelector('#worldEnvironment').value,
-          mission:document.querySelector('#worldMission').value.trim(),
-          language:'Português de Portugal',
-          renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
-        }})
-      });
-      data=await response.json();
-      if(!response.ok)throw new Error(data.error||'Não foi possível criar o mundo.');
+      const createController = new AbortController();
+      const createTimeout = setTimeout(() => createController.abort(), 260000);
+      try {
+        response=await fetch('/api/world/create',{
+          method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+          signal:createController.signal,
+          body:JSON.stringify({preferences:{
+            difficulty:document.querySelector('#worldDifficulty').value,
+            environment:document.querySelector('#worldEnvironment').value,
+            mission:document.querySelector('#worldMission').value.trim(),
+            language:'Português de Portugal',
+            renderer:'CYBER LAB 3D com quatro salas de serviço sincronizadas'
+          }})
+        });
+        data=await response.json();
+        if(!response.ok)throw new Error(data.error||'Não foi possível criar o mundo.');
+      } finally {
+        clearTimeout(createTimeout);
+      }
     }
     activeWorldId=data.world?.world_id;
     if(!activeWorldId)throw new Error('A IA não devolveu um identificador de mundo.');
@@ -1127,7 +1136,10 @@ document.querySelector('#start').addEventListener('click',async event=>{
     log('A IA é agora o terminal. Os comandos são interpretados contra este mundo persistente.','good');
     sfx.ok();
   }catch(error){
-    status.textContent='Falha ao iniciar: '+error.message;
+    const reason = error.name === 'AbortError'
+      ? 'A criação excedeu 260 segundos. Verifica o servidor antes de tentares novamente.'
+      : error.message;
+    status.textContent='Falha ao iniciar: '+reason;
     status.style.color='var(--red)';
     button.disabled=false;
     button.textContent='TENTAR NOVAMENTE';
